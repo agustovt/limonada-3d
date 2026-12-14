@@ -283,7 +283,6 @@
           gltf => resolve(normalizeModel(gltf.scene, targetHeight)),
           undefined,
           () => {
-            // Fallback se algum arquivo faltar
             const box = new THREE.Mesh(
               new THREE.BoxGeometry(targetHeight * 0.7, targetHeight, targetHeight * 0.7),
               new THREE.MeshStandardMaterial({ color: fallbackColor })
@@ -324,7 +323,7 @@
           id: idx,
           mesh,
           cup,
-          state: 'idle', // idle -> making -> delivering -> returning
+          state: 'idle',
           timer: 0,
           customer: null
         });
@@ -355,7 +354,7 @@
       customers.push({
         mesh,
         cup,
-        state: 'walking', // walking -> waiting -> leaving
+        state: 'walking',
         paid: false,
         assigned: false,
         progress: 0
@@ -381,7 +380,6 @@
       cars.push({ mesh, dir: lane, speed: 6 + Math.random() * 3 });
     }
 
-    // TOQUE NA BARRACA PARA ATENDER MANUALMENTE
     canvas.addEventListener('pointerdown', () => {
       const waiting = customers.find(c => c.state === 'waiting' && !c.paid);
       if (waiting) {
@@ -395,30 +393,28 @@
         road, plaza, trees, stand, machine, cup,
         worker, manager, c1, c3, c4, car
       ] = await Promise.all([
-        loadGLB('./models/estrada.glb', 0.35, 0x334155),
-        loadGLB('./models/praça.glb', 1.4, 0x94a3b8),
-        loadGLB('./models/conjuntodearvores.glb', 3.4, 0x15803d),
-        loadGLB('./models/Barracalimonada.glb', 2.6, 0x92400e),
-        loadGLB('./models/maquinalimonada.glb', 1.35, 0x38bdf8),
-        loadGLB('./models/limonada.glb', 0.35, 0xfacc15),
-        loadGLB('./models/Funcionario.glb', 1.55, 0x0ea5e9),
-        loadGLB('./models/gerente.glb', 1.65, 0xeab308),
-        loadGLB('./models/cliente1.glb', 1.55, 0xf43f5e),
-        loadGLB('./models/cliente3.glb', 1.55, 0xa855f7),
-        loadGLB('./models/cliente4.glb', 1.55, 0x10b981),
-        loadGLB('./models/carro.glb', 1.5, 0xef4444)
+        loadGLB('./estrada.glb', 0.35, 0x334155),
+        loadGLB('./praça.glb', 1.4, 0x94a3b8),
+        loadGLB('./conjuntodearvores.glb', 3.4, 0x15803d),
+        loadGLB('./Barracalimonada.glb', 2.6, 0x92400e),
+        loadGLB('./maquinalimonada.glb', 1.35, 0x38bdf8),
+        loadGLB('./limonada.glb', 0.35, 0xfacc15),
+        loadGLB('./Funcionario.glb', 1.55, 0x0ea5e9),
+        loadGLB('./gerente.glb', 1.65, 0xeab308),
+        loadGLB('./cliente1.glb', 1.55, 0xf43f5e),
+        loadGLB('./cliente3.glb', 1.55, 0xa855f7),
+        loadGLB('./cliente4.glb', 1.55, 0x10b981),
+        loadGLB('./carro.glb', 1.5, 0xef4444)
       ]);
 
       Object.assign(assets, { worker, manager, c1, c3, c4, cup, car });
 
-      // Monta estrada em frente à barraca
       for (let x = -20; x <= 20; x += 5) {
         const r = road.clone();
         r.position.set(x, 0.01, 5.1);
         scene.add(r);
       }
 
-      // Praça e árvores ao fundo
       plaza.position.set(5.5, 0.01, -5.5);
       scene.add(plaza);
 
@@ -430,7 +426,6 @@
       t2.position.set(1.5, 0, -6.5);
       scene.add(t2);
 
-      // Barraca + Máquina de limonada
       stand.position.copy(STAND_POS);
       scene.add(stand);
 
@@ -513,7 +508,6 @@
       };
     }
 
-    // MODAL NOME
     document.getElementById('btnName').onclick = () => {
       document.getElementById('nameInput').value = state.company;
       document.getElementById('nameModal').style.display = 'flex';
@@ -525,7 +519,6 @@
       saveGame();
     };
 
-    // LOOP DE SIMULAÇÃO
     let customerTimer = 0;
     let carTimer = 0;
     const clock = new THREE.Clock();
@@ -547,7 +540,6 @@
       const dt = Math.min(0.05, clock.getDelta());
       const speedMult = state.manager ? 1.6 : 1.0;
 
-      // Spawn clientes
       customerTimer += dt;
       const spawnInterval = Math.max(1.4, 3.8 - state.marketing * 0.45);
       if (customerTimer >= spawnInterval) {
@@ -555,14 +547,12 @@
         spawnCustomer();
       }
 
-      // Spawn carros na rua
       carTimer += dt;
       if (carTimer >= 2.6 && cars.length < 5) {
         carTimer = 0;
         spawnCar();
       }
 
-      // Atualiza carros
       for (let i = cars.length - 1; i >= 0; i--) {
         const car = cars[i];
         car.mesh.position.x += car.dir * car.speed * dt;
@@ -572,7 +562,6 @@
         }
       }
 
-      // Atualiza clientes na fila
       customers.forEach((c, idx) => {
         const slot = new THREE.Vector3(COUNTER_POS.x + 1.1 + idx * 1.15, 0, COUNTER_POS.z + 0.8);
         if (c.state === 'walking') {
@@ -599,7 +588,6 @@
         }
       }
 
-      // Atualiza funcionários: máquina -> faz limonada -> entrega ao cliente -> volta
       const nextCust = customers.find(c => c.state === 'waiting' && !c.paid && !c.assigned);
       workers.forEach(w => {
         const home = new THREE.Vector3(MACHINE_POS.x + w.id * 0.55, 0, MACHINE_POS.z + 0.75);
@@ -638,7 +626,6 @@
         }
       });
 
-      // Animação leve do gerente olhando a fila
       if (managerObj) {
         managerObj.rotation.y = Math.sin(performance.now() * 0.002) * 0.6;
       }
