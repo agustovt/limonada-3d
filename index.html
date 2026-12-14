@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Limonada 3D - Barraca</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .brand { color: #facc15; cursor: pointer; border-color: rgba(250, 204, 21, 0.45); }
+    .money { color: #4ade80; font-size: 1rem; }
+
+    .hint {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.72);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      color: #e2e8f0;
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .shop-drawer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), #090e1a);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      z-index: 10;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .card-title { font-size: 0.82rem; font-weight: 800; }
+    .card-sub { font-size: 0.7rem; color: #94a3b8; }
+    .buy-btn {
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      padding: 7px;
+      font-weight: 900;
+      font-size: 0.78rem;
+      background: #22c55e;
+      color: #052e16;
+      cursor: pointer;
+    }
+    .buy-btn.gold { background: #facc15; color: #1c1917; }
+    .buy-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    .loading {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      gap: 10px;
+      font-weight: 800;
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 90;
+    }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .modal-box input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+      margin: 10px 0;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="loading" id="loadingScreen">
+    <div style="font-size:2rem">🍋</div>
+    <div id="loadingText">Carregando modelos 3D...</div>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <div class="hud-top">
+    <button class="pill brand" id="btnName">🍋 <span id="companyName">Minha Barraca</span> ✏️</button>
+    <div class="pill money" id="moneyText">R$ 30</div>
+  </div>
+
+  <div class="hint">Arraste para girar a câmera • Toque na barraca para atender</div>
+
+  <div class="shop-drawer" id="shop"></div>
+
+  <div class="modal" id="nameModal">
+    <div class="modal-box">
+      <h3 style="margin:0;color:#facc15">Nome da sua Empresa</h3>
+      <p style="margin:6px 0 0;font-size:.8rem;color:#94a3b8">Escolha o nome da sua barraca de limonada:</p>
+      <input id="nameInput" maxlength="22" placeholder="Ex: Limão Gelado" />
+      <button class="buy-btn gold" id="saveName">Começar</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const SAVE_KEY = 'limonada_3d_fase1_v1';
+    const state = {
+      company: '',
+      money: 30,
+      workers: 0,
+      machineLvl: 1,
+      manager: false,
+      marketing: 0
+    };
+
+    function loadSave() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (s) Object.assign(state, s);
+      } catch {}
+      if (!state.company) document.getElementById('nameModal').style.display = 'flex';
+      document.getElementById('companyName').textContent = state.company || 'Minha Barraca';
+    }
+    function saveGame() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    }
+
+    // CENA, CÂMERA E LUZ
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.Fog(0x7dd3fc, 22, 55);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(11, 10, 12);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1, 0);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.15;
+    controls.minDistance = 6;
+    controls.maxDistance = 24;
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x3f6212, 1.1);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    dirLight.position.set(10, 18, 10);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // CHÃO BASE
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 60),
+      new THREE.MeshStandardMaterial({ color: 0x65a30d })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // CARREGADOR DE MODELOS COM AUTO-ESCALA
+    const loader = new GLTFLoader();
+    const assets = {};
+
+    function normalizeModel(root, targetHeight) {
+      root.traverse(obj => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale = targetHeight / maxDim;
+      root.scale.setScalar(scale);
+
+      const box2 = new THREE.Box3().setFromObject(root);
+      const center = new THREE.Vector3();
+      box2.getCenter(center);
+      root.position.x -= center.x;
+      root.position.z -= center.z;
+      root.position.y -= box2.min.y;
+
+      const wrapper = new THREE.Group();
+      wrapper.add(root);
+      return wrapper;
+    }
+
+    function loadGLB(path, targetHeight, fallbackColor = 0xfacc15) {
+      return new Promise(resolve => {
+        loader.load(
+          path,
+          gltf => resolve(normalizeModel(gltf.scene, targetHeight)),
+          undefined,
+          () => {
+            // Fallback se algum arquivo faltar
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(targetHeight * 0.7, targetHeight, targetHeight * 0.7),
+              new THREE.MeshStandardMaterial({ color: fallbackColor })
+            );
+            box.position.y = targetHeight / 2;
+            const g = new THREE.Group();
+            g.add(box);
+            resolve(g);
+          }
+        );
+      });
+    }
+
+    // POSIÇÕES CHAVE DA PRIMEIRA EMPRESA (BARRACA)
+    const STAND_POS = new THREE.Vector3(-1.5, 0, -1.2);
+    const MACHINE_POS = new THREE.Vector3(-2.7, 0, -1.4);
+    const COUNTER_POS = new THREE.Vector3(-0.3, 0, -0.4);
+
+    const workers = [];
+    const customers = [];
+    const cars = [];
+    let managerObj = null;
+
+    function syncWorkers() {
+      const targetCount = Math.min(4, state.workers);
+      while (workers.length < targetCount) {
+        const idx = workers.length;
+        const mesh = assets.worker.clone();
+        mesh.position.set(MACHINE_POS.x + idx * 0.5, 0, MACHINE_POS.z + 0.6);
+        scene.add(mesh);
+
+        const cup = assets.cup.clone();
+        cup.position.set(0, 1.0, 0.35);
+        cup.visible = false;
+        mesh.add(cup);
+
+        workers.push({
+          id: idx,
+          mesh,
+          cup,
+          state: 'idle', // idle -> making -> delivering -> returning
+          timer: 0,
+          customer: null
+        });
+      }
+    }
+
+    function syncManager() {
+      if (state.manager && !managerObj) {
+        managerObj = assets.manager.clone();
+        managerObj.position.set(-1.5, 0, 0.4);
+        scene.add(managerObj);
+      }
+    }
+
+    function spawnCustomer() {
+      if (customers.length >= 4) return;
+      const pool = [assets.c1, assets.c3, assets.c4];
+      const base = pool[Math.floor(Math.random() * pool.length)];
+      const mesh = base.clone();
+      mesh.position.set(14, 0, 0.8);
+      scene.add(mesh);
+
+      const cup = assets.cup.clone();
+      cup.position.set(0, 0.95, 0.35);
+      cup.visible = false;
+      mesh.add(cup);
+
+      customers.push({
+        mesh,
+        cup,
+        state: 'walking', // walking -> waiting -> leaving
+        paid: false,
+        assigned: false,
+        progress: 0
+      });
+    }
+
+    function serveCustomer(c) {
+      if (c.paid) return;
+      c.paid = true;
+      c.cup.visible = true;
+      c.state = 'leaving';
+      const gain = Math.round(12 * (1 + (state.machineLvl - 1) * 0.35));
+      state.money += gain;
+      saveGame();
+    }
+
+    function spawnCar() {
+      const mesh = assets.car.clone();
+      const lane = Math.random() > 0.5 ? 1 : -1;
+      mesh.position.set(lane === 1 ? -24 : 24, 0.05, lane === 1 ? 4.2 : 6.0);
+      mesh.rotation.y = lane === 1 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(mesh);
+      cars.push({ mesh, dir: lane, speed: 6 + Math.random() * 3 });
+    }
+
+    // TOQUE NA BARRACA PARA ATENDER MANUALMENTE
+    canvas.addEventListener('pointerdown', () => {
+      const waiting = customers.find(c => c.state === 'waiting' && !c.paid);
+      if (waiting) {
+        waiting.progress += 0.5;
+        if (waiting.progress >= 1) serveCustomer(waiting);
+      }
+    });
+
+    async function initWorld() {
+      const [
+        road, plaza, trees, stand, machine, cup,
+        worker, manager, c1, c3, c4, car
+      ] = await Promise.all([
+        loadGLB('./models/estrada.glb', 0.35, 0x334155),
+        loadGLB('./models/praça.glb', 1.4, 0x94a3b8),
+        loadGLB('./models/conjuntodearvores.glb', 3.4, 0x15803d),
+        loadGLB('./models/Barracalimonada.glb', 2.6, 0x92400e),
+        loadGLB('./models/maquinalimonada.glb', 1.35, 0x38bdf8),
+        loadGLB('./models/limonada.glb', 0.35, 0xfacc15),
+        loadGLB('./models/Funcionario.glb', 1.55, 0x0ea5e9),
+        loadGLB('./models/gerente.glb', 1.65, 0xeab308),
+        loadGLB('./models/cliente1.glb', 1.55, 0xf43f5e),
+        loadGLB('./models/cliente3.glb', 1.55, 0xa855f7),
+        loadGLB('./models/cliente4.glb', 1.55, 0x10b981),
+        loadGLB('./models/carro.glb', 1.5, 0xef4444)
+      ]);
+
+      Object.assign(assets, { worker, manager, c1, c3, c4, cup, car });
+
+      // Monta estrada em frente à barraca
+      for (let x = -20; x <= 20; x += 5) {
+        const r = road.clone();
+        r.position.set(x, 0.01, 5.1);
+        scene.add(r);
+      }
+
+      // Praça e árvores ao fundo
+      plaza.position.set(5.5, 0.01, -5.5);
+      scene.add(plaza);
+
+      const t1 = trees.clone();
+      t1.position.set(-7.5, 0, -4.5);
+      scene.add(t1);
+
+      const t2 = trees.clone();
+      t2.position.set(1.5, 0, -6.5);
+      scene.add(t2);
+
+      // Barraca + Máquina de limonada
+      stand.position.copy(STAND_POS);
+      scene.add(stand);
+
+      machine.position.copy(MACHINE_POS);
+      scene.add(machine);
+
+      syncWorkers();
+      syncManager();
+      spawnCustomer();
+      spawnCar();
+
+      document.getElementById('loadingScreen').style.display = 'none';
+    }
+
+    function renderShop() {
+      const workerCost = Math.round(50 * Math.pow(1.65, state.workers));
+      const machineCost = Math.round(80 * Math.pow(1.75, state.machineLvl - 1));
+      const mktCost = Math.round(95 * Math.pow(1.7, state.marketing));
+      const mgrCost = 280;
+
+      const shop = document.getElementById('shop');
+      shop.innerHTML = `
+        <div class="card">
+          <div>
+            <div class="card-title">👨‍🍳 Funcionário (${state.workers}/4)</div>
+            <div class="card-sub">Faz limonada na máquina e entrega</div>
+          </div>
+          <button class="buy-btn" id="bWorker" ${state.workers >= 4 || state.money < workerCost ? 'disabled' : ''}>
+            ${state.workers >= 4 ? 'MÁX' : 'R$ ' + workerCost}
+          </button>
+        </div>
+        <div class="card">
+          <div>
+            <div class="card-title">🥤 Máquina (Nv. ${state.machineLvl})</div>
+            <div class="card-sub">Prepara mais rápido e vale mais</div>
+          </div>
+          <button class="buy-btn" id="bMachine" ${state.money < machineCost ? 'disabled' : ''}>
+            R$ ${machineCost}
+          </button>
+        </div>
+        <div class="card">
+          <div>
+            <div class="card-title">👔 Gerente</div>
+            <div class="card-sub">${state.manager ? 'Ativo organizando tudo!' : 'Aparece na loja e acelera'}</div>
+          </div>
+          <button class="buy-btn gold" id="bMgr" ${state.manager || state.money < mgrCost ? 'disabled' : ''}>
+            ${state.manager ? 'CONTRATADO' : 'R$ ' + mgrCost}
+          </button>
+        </div>
+        <div class="card">
+          <div>
+            <div class="card-title">📣 Clientes (Nv. ${state.marketing})</div>
+            <div class="card-sub">Atrai mais clientes na fila</div>
+          </div>
+          <button class="buy-btn" id="bMkt" ${state.money < mktCost ? 'disabled' : ''}>
+            R$ ${mktCost}
+          </button>
+        </div>
+      `;
+
+      document.getElementById('bWorker').onclick = () => {
+        if (state.money >= workerCost && state.workers < 4) {
+          state.money -= workerCost; state.workers++; syncWorkers(); saveGame(); renderShop();
+        }
+      };
+      document.getElementById('bMachine').onclick = () => {
+        if (state.money >= machineCost) {
+          state.money -= machineCost; state.machineLvl++; saveGame(); renderShop();
+        }
+      };
+      document.getElementById('bMgr').onclick = () => {
+        if (!state.manager && state.money >= mgrCost) {
+          state.money -= mgrCost; state.manager = true; syncManager(); saveGame(); renderShop();
+        }
+      };
+      document.getElementById('bMkt').onclick = () => {
+        if (state.money >= mktCost) {
+          state.money -= mktCost; state.marketing++; saveGame(); renderShop();
+        }
+      };
+    }
+
+    // MODAL NOME
+    document.getElementById('btnName').onclick = () => {
+      document.getElementById('nameInput').value = state.company;
+      document.getElementById('nameModal').style.display = 'flex';
+    };
+    document.getElementById('saveName').onclick = () => {
+      state.company = document.getElementById('nameInput').value.trim() || 'Limão Real';
+      document.getElementById('companyName').textContent = state.company;
+      document.getElementById('nameModal').style.display = 'none';
+      saveGame();
+    };
+
+    // LOOP DE SIMULAÇÃO
+    let customerTimer = 0;
+    let carTimer = 0;
+    const clock = new THREE.Clock();
+
+    function moveTowards(obj, target, speed, dt) {
+      const dx = target.x - obj.position.x;
+      const dz = target.z - obj.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.08) return true;
+      obj.rotation.y = Math.atan2(dx, dz);
+      const step = Math.min(dist, speed * dt);
+      obj.position.x += (dx / dist) * step;
+      obj.position.z += (dz / dist) * step;
+      return false;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const speedMult = state.manager ? 1.6 : 1.0;
+
+      // Spawn clientes
+      customerTimer += dt;
+      const spawnInterval = Math.max(1.4, 3.8 - state.marketing * 0.45);
+      if (customerTimer >= spawnInterval) {
+        customerTimer = 0;
+        spawnCustomer();
+      }
+
+      // Spawn carros na rua
+      carTimer += dt;
+      if (carTimer >= 2.6 && cars.length < 5) {
+        carTimer = 0;
+        spawnCar();
+      }
+
+      // Atualiza carros
+      for (let i = cars.length - 1; i >= 0; i--) {
+        const car = cars[i];
+        car.mesh.position.x += car.dir * car.speed * dt;
+        if (Math.abs(car.mesh.position.x) > 27) {
+          scene.remove(car.mesh);
+          cars.splice(i, 1);
+        }
+      }
+
+      // Atualiza clientes na fila
+      customers.forEach((c, idx) => {
+        const slot = new THREE.Vector3(COUNTER_POS.x + 1.1 + idx * 1.15, 0, COUNTER_POS.z + 0.8);
+        if (c.state === 'walking') {
+          if (moveTowards(c.mesh, slot, 2.8, dt)) {
+            c.state = 'waiting';
+            c.mesh.lookAt(STAND_POS.x, 0, STAND_POS.z);
+          }
+        } else if (c.state === 'waiting') {
+          moveTowards(c.mesh, slot, 2.0, dt);
+          if (state.manager) {
+            c.progress += dt * 0.55;
+            if (c.progress >= 1) serveCustomer(c);
+          }
+        } else if (c.state === 'leaving') {
+          const exit = new THREE.Vector3(16, 0, 1.4);
+          moveTowards(c.mesh, exit, 3.2, dt);
+        }
+      });
+
+      for (let i = customers.length - 1; i >= 0; i--) {
+        if (customers[i].state === 'leaving' && customers[i].mesh.position.x > 14.5) {
+          scene.remove(customers[i].mesh);
+          customers.splice(i, 1);
+        }
+      }
+
+      // Atualiza funcionários: máquina -> faz limonada -> entrega ao cliente -> volta
+      const nextCust = customers.find(c => c.state === 'waiting' && !c.paid && !c.assigned);
+      workers.forEach(w => {
+        const home = new THREE.Vector3(MACHINE_POS.x + w.id * 0.55, 0, MACHINE_POS.z + 0.75);
+        if (w.state === 'idle') {
+          moveTowards(w.mesh, home, 2.6 * speedMult, dt);
+          if (nextCust) {
+            nextCust.assigned = true;
+            w.customer = nextCust;
+            w.state = 'making';
+            w.timer = Math.max(0.5, 1.6 - state.machineLvl * 0.15) / speedMult;
+          }
+        } else if (w.state === 'making') {
+          w.mesh.lookAt(MACHINE_POS.x, 0, MACHINE_POS.z);
+          w.timer -= dt;
+          if (w.timer <= 0) {
+            w.cup.visible = true;
+            w.state = 'delivering';
+          }
+        } else if (w.state === 'delivering') {
+          if (!w.customer || w.customer.paid) {
+            w.cup.visible = false;
+            w.state = 'returning';
+            return;
+          }
+          const meet = new THREE.Vector3(w.customer.mesh.position.x - 0.75, 0, w.customer.mesh.position.z - 0.35);
+          if (moveTowards(w.mesh, meet, 3.1 * speedMult, dt)) {
+            serveCustomer(w.customer);
+            w.cup.visible = false;
+            w.customer = null;
+            w.state = 'returning';
+          }
+        } else if (w.state === 'returning') {
+          if (moveTowards(w.mesh, home, 2.9 * speedMult, dt)) {
+            w.state = 'idle';
+          }
+        }
+      });
+
+      // Animação leve do gerente olhando a fila
+      if (managerObj) {
+        managerObj.rotation.y = Math.sin(performance.now() * 0.002) * 0.6;
+      }
+
+      document.getElementById('moneyText').textContent = 'R$ ' + Math.floor(state.money).toLocaleString('pt-BR');
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    loadSave();
+    renderShop();
+    initWorld().then(() => {
+      animate();
+      setInterval(renderShop, 1000);
+    });
+  </script>
+</body>
+</html>
