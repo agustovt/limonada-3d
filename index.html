@@ -2,809 +2,971 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Limonada Life 3D</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lemonade Tycoon 3D</title>
   <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     :root {
-      --bg-panel: rgba(18, 24, 34, 0.92);
-      --border: rgba(255, 255, 255, 0.14);
-      --yellow: #ffd166;
-      --green: #06d6a0;
-      --red: #ef476f;
-      --blue: #118ab2;
-      --text: #f8f9fa;
+      --bg: #070d19;
+      --glass: rgba(10, 18, 34, 0.88);
+      --card: rgba(18, 30, 52, 0.95);
+      --line: rgba(255, 255, 255, 0.15);
+      --gold: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --cyan: #38bdf8;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
     }
-    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; user-select: none; }
-    body { margin: 0; overflow: hidden; background: #101622; color: var(--text); }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-    /* MENU PRINCIPAL */
-    #mainMenu {
-      position: fixed; inset: 0; z-index: 50;
-      background: radial-gradient(circle at top, #284b63 0%, #101622 75%);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px; text-align: center;
+    /* NUVENS 3D -> 2D */
+    #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .bubble {
+      position: absolute; transform: translate(-50%, -100%);
+      background: #fff; color: #0f172a; border: 2px solid #0f172a;
+      border-radius: 14px; padding: 5px 9px; min-width: 74px; max-width: 190px;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.38);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      text-align: center;
     }
-    .logo-badge {
-      background: linear-gradient(135deg, #ffd166, #f77f00);
-      color: #1b1b1b; padding: 14px 28px; border-radius: 18px;
-      font-size: 32px; font-weight: 900; letter-spacing: 1px;
-      box-shadow: 0 12px 30px rgba(247, 127, 0, 0.35); margin-bottom: 10px;
+    .bubble::after {
+      content: ""; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+      border-width: 8px 7px 0; border-style: solid; border-color: #0f172a transparent transparent;
     }
-    .subtitle { opacity: 0.85; margin-bottom: 28px; font-size: 14px; }
-    .menu-stack { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px; }
-    .btn {
-      border: 0; border-radius: 14px; padding: 14px 18px; font-size: 16px;
-      font-weight: 800; cursor: pointer; transition: transform .1s ease, filter .15s ease;
-    }
-    .btn:active { transform: scale(0.96); }
-    .btn-play { background: var(--green); color: #081c15; font-size: 18px; }
-    .btn-tut { background: var(--yellow); color: #1f1a00; }
-    .btn-cfg { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid var(--border); }
-    .btn-danger { background: var(--red); color: #fff; }
-    .btn-blue { background: var(--blue); color: #fff; }
+    .bubble.vip { background: #fef9c3; border-color: #ca8a04; }
+    .bubble.robber { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; font-weight: 900; font-size: 0.75rem; }
+    .b-row { display: flex; align-items: center; gap: 4px; font-weight: 950; font-size: 0.82rem; }
+    .b-qty { background: #fde047; border: 1px solid #0f172a; border-radius: 999px; padding: 0 6px; font-size: 0.72rem; }
+    .b-bar { width: 62px; height: 5px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .b-fill { height: 100%; width: 0%; background: #16a34a; }
 
-    /* HUD SUPERIOR */
-    #topHud {
-      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
-      display: none; justify-content: space-between; align-items: flex-start; gap: 8px;
-      pointer-events: none;
+    /* POPUPS */
+    #floats { position: fixed; inset: 0; pointer-events: none; z-index: 24; overflow: hidden; }
+    .pop {
+      position: absolute; transform: translate(-50%, 0); font-weight: 950; font-size: 1rem;
+      color: #a3e635; text-shadow: 0 3px 10px rgba(0,0,0,0.92);
+      animation: rise 1.2s ease-out forwards;
     }
-    .hud-group { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+    @keyframes rise {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -72px) scale(1.15); }
+    }
+
+    /* MENU INICIAL */
+    #menuScreen {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 20px 18px 28px;
+      background:
+        linear-gradient(180deg, rgba(7,13,25,0.18) 0%, rgba(7,13,25,0.15) 55%, rgba(7,13,25,0.95) 100%),
+        url('./menu_bg.png') center / cover no-repeat,
+        radial-gradient(circle at 50% 30%, #1e3a8a, #070d19);
+    }
+    .menu-box {
+      max-width: 380px; width: 100%; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .btn-gold {
+      border: none; border-radius: 16px; padding: 15px 18px; font-size: 1.15rem; font-weight: 950;
+      background: linear-gradient(135deg, #fde047, #eab308); color: #1c1917;
+      box-shadow: 0 10px 26px rgba(234,179,8,0.35); cursor: pointer;
+    }
+    .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-nav {
+      border: 1px solid var(--line); border-radius: 13px; padding: 12px;
+      background: var(--glass); color: var(--ink); font-weight: 850; font-size: 0.88rem; cursor: pointer;
+    }
+
+    /* HUD */
+    #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+    .hud-top {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
     .pill {
-      background: var(--bg-panel); border: 1px solid var(--border);
-      padding: 8px 13px; border-radius: 12px; font-weight: 700; font-size: 13px;
-      backdrop-filter: blur(8px);
+      pointer-events: auto; background: var(--glass); border: 1px solid var(--line);
+      backdrop-filter: blur(10px); border-radius: 999px; padding: 8px 13px;
+      font-weight: 900; font-size: 0.86rem; display: inline-flex; align-items: center; gap: 6px;
     }
-    .pill span { color: var(--yellow); }
-    .icon-btn {
-      background: var(--bg-panel); border: 1px solid var(--border); color: #fff;
-      padding: 8px 12px; border-radius: 12px; font-weight: 700; cursor: pointer;
+    .pill.brand { color: var(--gold); cursor: pointer; }
+    .pill.cash { color: var(--green); font-size: 0.98rem; }
+    .hud-sub {
+      position: absolute; top: 54px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
     }
-
-    /* BARRA INFERIOR DE INTERFACES */
-    #bottomNav {
-      position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 20;
-      display: none; justify-content: center; gap: 8px;
+    .mini-row { display: flex; gap: 5px; pointer-events: auto; flex-wrap: wrap; }
+    .mini {
+      background: var(--glass); border: 1px solid var(--line); color: #e2e8f0;
+      border-radius: 999px; padding: 5px 10px; font-size: 0.72rem; font-weight: 850; cursor: pointer;
     }
-    .nav-tab {
-      flex: 1; max-width: 130px; background: var(--bg-panel); border: 1px solid var(--border);
-      color: #fff; padding: 10px 8px; border-radius: 14px; font-weight: 800; font-size: 12px;
-      cursor: pointer; text-align: center;
-    }
-    .nav-tab.active { border-color: var(--yellow); color: var(--yellow); }
-
-    /* JANELAS / PAINÉIS DAS INTERFACES */
-    .drawer {
-      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%); z-index: 25;
-      width: calc(100% - 24px); max-width: 440px; max-height: 58vh; overflow-y: auto;
-      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 18px;
-      padding: 16px; display: none; backdrop-filter: blur(10px);
-    }
-    .drawer h3 { margin: 0 0 10px; font-size: 17px; color: var(--yellow); display: flex; justify-content: space-between; }
-    .card {
-      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px; margin-bottom: 10px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    .card small { display: block; opacity: 0.78; font-size: 12px; margin-top: 3px; }
-
-    /* BOTÃO VIP FLUTUANTE */
-    #vipBanner {
-      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 24;
-      background: linear-gradient(135deg, #b5e48c, #52b788); color: #081c15;
-      padding: 10px 16px; border-radius: 14px; font-weight: 800; font-size: 13px;
-      display: none; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    .mini.on { border-color: var(--cyan); color: var(--cyan); }
+    .vip-timer {
+      background: rgba(250,204,21,0.2); border: 1px solid var(--gold); color: var(--gold);
+      border-radius: 999px; padding: 5px 10px; font-size: 0.72rem; font-weight: 950; display: none;
     }
 
-    /* ALERTA DO BANDIDO + NUVEM DE FALA */
-    #banditModal {
-      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); z-index: 30;
-      width: calc(100% - 24px); max-width: 420px;
-      background: rgba(22, 14, 18, 0.96); border: 2px solid var(--red);
-      border-radius: 18px; padding: 16px; display: none; text-align: center;
-      box-shadow: 0 14px 35px rgba(239, 71, 111, 0.35);
+    /* DOCK */
+    .dock {
+      position: absolute; left: 0; right: 0; bottom: 0; pointer-events: auto;
+      background: linear-gradient(180deg, rgba(7,13,25,0.06), rgba(7,13,25,0.97) 22%);
+      padding: 8px 10px 14px;
     }
-    .speech-cloud {
-      background: #fff; color: #111; border-radius: 20px; padding: 10px 14px;
-      font-weight: 900; font-size: 14px; margin-bottom: 12px; display: inline-block;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    .dock.min .dock-list { display: none; }
+    .dock-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .seg { display: flex; gap: 4px; background: rgba(15,23,42,0.9); padding: 3px; border-radius: 12px; border: 1px solid var(--line); }
+    .seg button {
+      border: none; background: transparent; color: var(--muted);
+      border-radius: 9px; padding: 6px 10px; font-size: 0.75rem; font-weight: 900; cursor: pointer;
     }
-    .bandit-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .seg button.active { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1c1917; }
+    .dock-list { display: flex; flex-direction: column; gap: 7px; max-height: 34vh; overflow-y: auto; }
+    .row-card {
+      display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px;
+      background: var(--card); border: 1px solid rgba(255,255,255,0.09); border-radius: 15px; padding: 9px 11px;
+    }
+    .ico {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.3rem;
+      background: rgba(250,204,21,0.12); border: 1px solid rgba(250,204,21,0.25);
+    }
+    .meta-t { font-size: 0.85rem; font-weight: 950; }
+    .meta-p { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .pips { display: flex; gap: 3px; margin-top: 5px; }
+    .pips i { flex: 1; height: 4px; border-radius: 999px; background: #334155; }
+    .pips i.fill { background: var(--gold); }
+    .act-btn {
+      border: none; border-radius: 12px; padding: 10px 12px; min-width: 86px;
+      font-size: 0.78rem; font-weight: 950; cursor: pointer;
+      background: linear-gradient(180deg, #4ade80, #16a34a); color: #052e16;
+    }
+    .act-btn.vip { background: linear-gradient(180deg, #fde047, #eab308); color: #1c1917; }
+    .act-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
 
-    /* MODAIS (TUTORIAL, CONFIGURAÇÕES, MORTE) */
-    .modal-backdrop {
-      position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.82);
-      display: none; align-items: center; justify-content: center; padding: 18px;
+    /* MODAIS */
+    .modal {
+      position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center;
+      padding: 18px; background: rgba(2,6,23,0.86);
     }
     .modal-box {
-      background: #18202c; border: 1px solid var(--border); border-radius: 20px;
-      width: 100%; max-width: 420px; padding: 20px; text-align: center;
+      width: 100%; max-width: 360px; background: #1e293b; border: 1px solid var(--line);
+      border-radius: 18px; padding: 18px; text-align: center;
     }
-    .tut-step { font-size: 14px; line-height: 1.5; margin: 14px 0 18px; color: #e2e8f0; }
-    .toast {
-      position: fixed; top: 112px; left: 50%; transform: translateX(-50%); z-index: 45;
-      background: rgba(0,0,0,0.85); border: 1px solid var(--yellow); color: #fff;
-      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none;
+    .modal-box h3 { margin: 0 0 8px; }
+    .modal-box p { margin: 0 0 10px; font-size: 0.84rem; color: #e2e8f0; line-height: 1.4; }
+    .choice-col { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .btn-red { border: none; border-radius: 12px; padding: 12px; font-weight: 950; background: #ef4444; color: #fff; cursor: pointer; }
+    .btn-amber { border: none; border-radius: 12px; padding: 12px; font-weight: 950; background: #f59e0b; color: #1c1917; cursor: pointer; }
+    .btn-blue { border: none; border-radius: 12px; padding: 12px; font-weight: 950; background: #38bdf8; color: #0f172a; cursor: pointer; }
+    .diag { text-align: left; max-height: 200px; overflow-y: auto; background: #0f172a; border-radius: 10px; padding: 10px; font-size: 0.72rem; margin: 10px 0; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 0.86rem; font-weight: 800; }
+
+    #loading {
+      position: fixed; inset: 0; z-index: 100; background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
     }
+    .bar { width: 220px; height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #facc15); }
   </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-
-  <!-- MENU PRINCIPAL -->
-  <div id="mainMenu">
-    <div class="logo-badge">🍋 LIMONADA LIFE</div>
-    <div class="subtitle">Gerencie sua bancada, evolua sua equipe e proteja seu caixa</div>
-    <div class="menu-stack">
-      <button class="btn btn-play" onclick="startGame()">▶ JOGAR</button>
-      <button class="btn btn-tut" onclick="openTutorial(0)">📘 TUTORIAL</button>
-      <button class="btn btn-cfg" onclick="openSettings()">⚙️ CONFIGURAÇÕES</button>
-    </div>
+  <div id="loading">
+    <div style="font-size:2.3rem">🍋</div>
+    <div style="font-weight:900;font-size:0.95rem">Montando cidade e barraca...</div>
+    <div class="bar"><i id="loadBar"></i></div>
   </div>
 
-  <!-- HUD SUPERIOR -->
-  <div id="topHud">
-    <div class="hud-group">
-      <div class="pill">💵 R$ <span id="uiMoney">500</span></div>
-      <div class="pill">🍋 Limões: <span id="uiLemons">5</span></div>
-      <div class="pill">⚡ Bônus: <span id="uiMult">1x</span> <small id="uiMultTimer"></small></div>
-    </div>
-    <div class="hud-group">
-      <button class="icon-btn" onclick="openTutorial(0)">?</button>
-      <button class="icon-btn" onclick="openSettings()">⚙️</button>
-      <button class="icon-btn" onclick="goToMenu()">🏠 Início</button>
-    </div>
-  </div>
+  <canvas id="scene"></canvas>
+  <div id="bubbles"></div>
+  <div id="floats"></div>
 
-  <!-- BANNER VIP -->
-  <div id="vipBanner">
-    <span>🍋 Cliente VIP chegou! Pede 1 limão</span>
-    <button class="btn btn-play" style="padding:7px 12px;font-size:12px;" onclick="serveVip()">Entregar (+R$ 1.000 & 2x)</button>
-  </div>
-
-  <!-- TOAST DE AVISOS -->
-  <div id="toast" class="toast"></div>
-
-  <!-- ABAS DE INTERFACE -->
-  <div id="bottomNav">
-    <button class="nav-tab active" onclick="toggleDrawer('operacao', this)">🍹 OPERAÇÃO</button>
-    <button class="nav-tab" onclick="toggleDrawer('equipe', this)">👷 EQUIPE</button>
-    <button class="nav-tab" onclick="toggleDrawer('cidade', this)">🏙️ EVENTOS</button>
-  </div>
-
-  <!-- INTERFACE: OPERAÇÃO -->
-  <div id="drawer-operacao" class="drawer" style="display:block;">
-    <h3>Operação da Bancada <span style="font-size:12px;color:#aaa;">Produção & Vendas</span></h3>
-    <div class="card">
-      <div>
-        <strong>Colher Limões Frescos</strong>
-        <small>Adiciona +1 limão ao estoque da bancada</small>
+  <!-- MENU INICIAL -->
+  <section id="menuScreen">
+    <div class="menu-box">
+      <button class="btn-gold" id="btnPlay">▶ JOGAR</button>
+      <div class="menu-grid">
+        <button class="btn-nav" id="btnTutorial">📘 Tutorial</button>
+        <button class="btn-nav" id="btnConfigMenu">⚙️ Config</button>
       </div>
-      <button class="btn btn-tut" style="padding:9px 12px;font-size:13px;" onclick="harvestLemon()">+1 Limão</button>
     </div>
-    <div class="card">
-      <div>
-        <strong>Vender Limonada Gelada</strong>
-        <small>Consome 1 limão • Ganho base: R$ <span id="uiDrinkPrice">50</span></small>
-      </div>
-      <button class="btn btn-play" style="padding:9px 12px;font-size:13px;" onclick="sellLemonade()">Vender</button>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <button class="pill brand" id="btnNameHud">🍋 <span id="brandTxt">Limão Real</span> ✏️</button>
+      <div class="pill cash" id="moneyTxt">R$ 150</div>
     </div>
-    <div class="card">
-      <div>
-        <strong>Melhorar Receita (Nível <span id="uiRecipeLv">1</span>)</strong>
-        <small>Aumenta o valor de cada copo vendido</small>
+    <div class="hud-sub">
+      <div class="mini-row">
+        <div class="mini" id="statsTxt">Fila: 0 • Copos: 0</div>
+        <div class="vip-timer" id="vipTimer">🍋 2x: 05:00</div>
       </div>
-      <button class="btn btn-blue" style="padding:9px 12px;font-size:13px;" onclick="upgradeRecipe()">R$ <span id="uiRecipeCost">200</span></button>
+      <div class="mini-row">
+        <button class="mini on" data-cam="game">Iso</button>
+        <button class="mini" data-cam="stand">Barraca</button>
+        <button class="mini" data-cam="road">Rua</button>
+        <button class="mini" id="btnConfigHud">⚙️</button>
+        <button class="mini" id="btnHome">Início</button>
+      </div>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="dock-bar">
+        <div class="seg">
+          <button class="active" data-tab="team">Equipe</button>
+          <button data-tab="ops">Operação</button>
+          <button data-tab="exp">Expansão</button>
+        </div>
+        <button class="mini" id="btnMin">▼</button>
+      </div>
+      <div class="dock-list" id="dockList"></div>
     </div>
   </div>
 
-  <!-- INTERFACE: EQUIPE -->
-  <div id="drawer-equipe" class="drawer">
-    <h3>Equipe da Bancada <span style="font-size:12px;color:#aaa;">Funcionários</span></h3>
-    <div class="card">
-      <div>
-        <strong>Funcionário Atendente (<span id="uiStaffStatus">Ativo</span>)</strong>
-        <small>Vende automaticamente e tem 20% de chance de abater o bandido se você reagir.</small>
-      </div>
-      <button class="btn btn-play" style="padding:9px 12px;font-size:13px;" onclick="hireOrTrainStaff()">Treinar (R$ <span id="uiStaffCost">300</span>)</button>
-    </div>
-    <div class="card">
-      <div>
-        <strong>Velocidade de Atendimento</strong>
-        <small>Vendas automáticas a cada <span id="uiAutoSec">4.0</span>s</small>
-      </div>
-      <span style="color:var(--green);font-weight:800;">Nível <span id="uiStaffLv">1</span></span>
-    </div>
-  </div>
-
-  <!-- INTERFACE: EVENTOS / TESTES -->
-  <div id="drawer-cidade" class="drawer">
-    <h3>Eventos da Rua <span style="font-size:12px;color:#aaa;">VIP & Segurança</span></h3>
-    <div class="card">
-      <div>
-        <strong>Chamar Cliente VIP (Limão)</strong>
-        <small>Pede 1 limão e paga R$ 1.000 + 2x dinheiro por 5 min</small>
-      </div>
-      <button class="btn btn-tut" style="padding:9px 12px;font-size:13px;" onclick="spawnVip()">Aparecer</button>
-    </div>
-    <div class="card">
-      <div>
-        <strong>Testar Assalto do Bandido</strong>
-        <small>Ativa o evento de assalto na frente da bancada</small>
-      </div>
-      <button class="btn btn-danger" style="padding:9px 12px;font-size:13px;" onclick="spawnBandit()">Testar</button>
-    </div>
-  </div>
-
-  <!-- MODAL DO BANDIDO -->
-  <div id="banditModal">
-    <div class="speech-cloud">☁️ "me passa seu dinheiro agora"</div>
-    <div class="bandit-actions">
-      <button class="btn btn-tut" onclick="handleBandit('deliver')">💰 Entregar o dinheiro (perde 10%)</button>
-      <button class="btn btn-danger" onclick="handleBandit('react')">🔫 Reagir (Funcionário: 20% chance)</button>
-      <button class="btn btn-blue" onclick="handleBandit('police')">🚓 Chamar a polícia</button>
-    </div>
-  </div>
-
-  <!-- MODAL TUTORIAL -->
-  <div id="tutorialModal" class="modal-backdrop">
+  <!-- TUTORIAL -->
+  <div class="modal" id="tutModal">
     <div class="modal-box">
-      <h2 id="tutTitle" style="color:var(--yellow);margin:0;">Tutorial</h2>
-      <div id="tutText" class="tut-step"></div>
-      <div style="display:flex;gap:10px;justify-content:center;">
-        <button class="btn btn-cfg" onclick="closeTutorial()">Fechar</button>
-        <button id="tutNextBtn" class="btn btn-play" onclick="nextTutorial()">Próximo ▶</button>
-      </div>
+      <h3 style="color:var(--gold)">Como Jogar</h3>
+      <p><b>1. Fila e Equipe:</b> Pedestres param na barraca. Funcionários preparam na área interna e entregam.</p>
+      <p><b>2. VIP Limão:</b> Pede 1 limão, paga <b>R$ 1.000</b> e ativa <b>2x dinheiro por 5 min</b>.</p>
+      <p><b>3. Assalto:</b> Entregar tira <b>10%</b>. Reagir dá <b>20%</b> de chance do funcionário matar o bandido (+<b>30%</b>); se falhar, você morre, perde <b>30%</b> e volta ao menu. Polícia chega de viatura e elimina o bandido.</p>
+      <button class="btn-gold" id="closeTut" style="width:100%;padding:12px;font-size:1rem">Entendi</button>
     </div>
   </div>
 
-  <!-- MODAL CONFIGURAÇÕES -->
-  <div id="settingsModal" class="modal-backdrop">
+  <!-- ASSALTO -->
+  <div class="modal" id="robModal">
     <div class="modal-box">
-      <h2 style="color:var(--yellow);margin-top:0;">⚙️ Configurações</h2>
-      <div class="card">
-        <div><strong>Efeitos Sonoros</strong><small>Moedas, sirene, disparos e alertas</small></div>
-        <button id="btnToggleSfx" class="btn btn-play" style="padding:8px 14px;" onclick="toggleSound()">Ativado</button>
+      <h3 style="color:#f87171">🚨 Assalto na Barraca!</h3>
+      <p>O bandido quer seu dinheiro. Escolha sua ação:</p>
+      <div class="choice-col">
+        <button class="btn-amber" id="actGive">💸 Entregar dinheiro (10%)</button>
+        <button class="btn-red" id="actFight">⚔️ Reagir (20% chance / risco de morte)</button>
+        <button class="btn-blue" id="actPolice">🚓 Chamar a polícia</button>
       </div>
-      <div class="card">
-        <div><strong>Voltar ao Menu Inicial</strong><small>Pausa a sessão atual</small></div>
-        <button class="btn btn-cfg" style="padding:8px 14px;" onclick="closeSettings(); goToMenu();">Início</button>
-      </div>
-      <button class="btn btn-tut" style="width:100%;margin-top:8px;" onclick="closeSettings()">Continuar Jogando</button>
     </div>
   </div>
 
-  <!-- MODAL MORTE -->
-  <div id="deathModal" class="modal-backdrop">
-    <div class="modal-box" style="border-color:var(--red);">
-      <h2 style="color:var(--red);margin-top:0;">💀 Você Morreu!</h2>
-      <p id="deathReason" class="tut-step"></p>
-      <button class="btn btn-play" style="width:100%;" onclick="returnMenuAfterDeath()">Voltar ao Menu Principal</button>
+  <!-- CONFIGURAÇÕES -->
+  <div class="modal" id="cfgModal">
+    <div class="modal-box">
+      <h3 style="color:var(--cyan)">Configurações</h3>
+      <div class="toggle-row"><span>Efeitos (SFX)</span><button class="mini on" id="togSfx">Ligado</button></div>
+      <div class="toggle-row"><span>Ambiente (Rua/Vento)</span><button class="mini on" id="togAmb">Ligado</button></div>
+      <div class="toggle-row"><span>Nome da Marca</span><button class="mini" id="btnRenameCfg">Editar</button></div>
+      <button class="btn-nav" id="btnDiag" style="width:100%;margin-top:8px">Diagnóstico .glb</button>
+      <div class="diag" id="diagBox" style="display:none"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn-red" id="btnReset" style="flex:1;padding:10px">Resetar</button>
+        <button class="btn-nav" id="closeCfg" style="flex:1">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOME -->
+  <div class="modal" id="nameModal">
+    <div class="modal-box">
+      <h3 style="color:var(--gold)">Nome da Barraca</h3>
+      <input id="nameInput" maxlength="22" style="width:100%;margin:10px 0;padding:11px;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#fff;font-weight:800;text-align:center" />
+      <button class="btn-gold" id="saveName" style="width:100%;padding:12px;font-size:1rem">Salvar</button>
     </div>
   </div>
 
   <script type="module">
-    import * as THREE from 'https://unpkg.com/three@0.165.0/build/three.module.js';
-    import { GLTFLoader } from 'https://unpkg.com/three@0.165.0/examples/jsm/loaders/GLTFLoader.js';
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-    // ==================== SISTEMA DE ÁUDIO ====================
-    let soundEnabled = true;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const audioCtx = new AudioCtx();
+    const SAVE_KEY = 'lemon_tycoon_3d_v5';
+    const state = {
+      company: 'Limão Real',
+      money: 150,
+      cupsSold: 0,
+      workers: 1,
+      manager: false,
+      machineLvl: 1,
+      marketingLvl: 0,
+      speedLvl: 1,
+      priceLvl: 1,
+      queueLvl: 1,
+      carStopLvl: 1,
+      tipLvl: 0,
+      sfxOn: true,
+      ambOn: true,
+      vipBoostUntil: 0,
+      tab: 'team'
+    };
+    const diag = [];
 
-    function tone(freq, dur = 0.15, type = 'sine', vol = 0.12) {
-      if (!soundEnabled) return;
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + dur);
+    function loadSave() {
+      try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) Object.assign(state, s); } catch {}
+      document.getElementById('brandTxt').textContent = state.company;
+      document.getElementById('nameInput').value = state.company;
+    }
+    function saveGame() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+
+    // ÁUDIO PROCEDURAL (vento, rua, passos, moeda, sirene)
+    let actx = null, ambGain = null, ambStarted = false;
+    function ensureAudio() {
+      if (actx) return;
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      const bufSize = actx.sampleRate * 2;
+      const noise = actx.createBuffer(1, bufSize, actx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const src = actx.createBufferSource();
+      src.buffer = noise; src.loop = true;
+      const filter = actx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 380;
+      ambGain = actx.createGain();
+      ambGain.gain.value = state.ambOn ? 0.035 : 0;
+      src.connect(filter); filter.connect(ambGain); ambGain.connect(actx.destination);
+      src.start(); ambStarted = true;
+    }
+    function sfx(freq = 720, dur = 0.08, type = 'sine') {
+      if (!state.sfxOn) return;
+      try {
+        ensureAudio();
+        const o = actx.createOscillator(); const g = actx.createGain();
+        o.type = type; o.frequency.value = freq; g.gain.value = 0.04;
+        o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+      } catch {}
+    }
+    function sfxStep() { if (Math.random() < 0.06) sfx(160 + Math.random() * 40, 0.03, 'triangle'); }
+
+    function popup(pos, text, color = '#a3e635') {
+      const p = pos.clone().project(camera); if (p.z > 1) return;
+      const el = document.createElement('div'); el.className = 'pop';
+      el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+      el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
+      el.style.color = color; el.textContent = text;
+      document.getElementById('floats').appendChild(el);
+      setTimeout(() => el.remove(), 1200);
     }
 
-    const sfx = {
-      click: () => tone(520, 0.06, 'triangle', 0.08),
-      coin: () => { tone(880, 0.1, 'triangle'); setTimeout(() => tone(1320, 0.16, 'triangle'), 85); },
-      vip: () => { tone(660, 0.12); setTimeout(() => tone(990, 0.12), 110); setTimeout(() => tone(1320, 0.2), 220); },
-      bandit: () => { tone(220, 0.25, 'sawtooth'); setTimeout(() => tone(165, 0.35, 'sawtooth'), 220); },
-      gunshot: () => { tone(130, 0.14, 'square', 0.24); setTimeout(() => tone(75, 0.18, 'sawtooth', 0.2), 40); },
-      siren: () => {
-        tone(760, 0.22, 'sine', 0.14);
-        setTimeout(() => tone(540, 0.22, 'sine', 0.14), 220);
-        setTimeout(() => tone(760, 0.22, 'sine', 0.14), 440);
-      },
-      death: () => { tone(280, 0.3, 'sawtooth', 0.18); setTimeout(() => tone(120, 0.55, 'sawtooth', 0.2), 250); }
-    };
+    const CUP_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 5h12l-1.5 14h-9L6 5Z" fill="#fde047" stroke="#0f172a" stroke-width="2"/><path d="M5 5h14" stroke="#16a34a" stroke-width="2.5"/></svg>`;
 
-    // ==================== CENA 3D & MAPA ====================
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x8ecae6);
-    scene.fog = new THREE.Fog(0x8ecae6, 35, 110);
-
-    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 200);
-    camera.position.set(0, 6.5, 13.5);
-    camera.lookAt(0, 1.8, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    document.body.appendChild(renderer.domElement);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5568, 1.25));
-    const sun = new THREE.DirectionalLight(0xfff3d6, 1.3);
-    sun.position.set(14, 24, 12);
-    sun.castShadow = true;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x63c5f7);
+    scene.fog = new THREE.FogExp2(0x7dd3fc, 0.013);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 220);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.18;
+
+    const CAMS = {
+      game:  { pos: new THREE.Vector3(4.5, 8.0, 14.5), target: new THREE.Vector3(-0.6, 0.9, 2.2) },
+      stand: { pos: new THREE.Vector3(-1.4, 3.3, 6.4),  target: new THREE.Vector3(-2.0, 1.1, 0.3) },
+      road:  { pos: new THREE.Vector3(9.0, 6.0, 18.0), target: new THREE.Vector3(0.0, 0.8, 9.2) }
+    };
+    let camLerp = null;
+    function setCam(k) {
+      const c = CAMS[k]; if (!c) return;
+      camLerp = { pos: c.pos.clone(), target: c.target.clone(), t: 0 };
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === k));
+    }
+    controls.addEventListener('start', () => { camLerp = null; });
+
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x365314, 1.35));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 2.0);
+    sun.position.set(16, 24, 14); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    const sc = 24; sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc; sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc;
     scene.add(sun);
 
-    // Chão, calçada e rua
-    const sidewalk = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
-    sidewalk.rotation.x = -Math.PI / 2;
-    sidewalk.receiveShadow = true;
-    scene.add(sidewalk);
+    const FLOOR_Y = 0.16;
+    const STAND_POS = new THREE.Vector3(-2.1, FLOOR_Y, -0.85);
+    const MACHINE_POS = new THREE.Vector3(-4.2, FLOOR_Y, -0.75);
+    const STAFF_Z = 0.25;
+    const QUEUE_Z = 2.55;
+    const WALK_Z = 3.85;
 
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 9), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.02, 7.2);
-    scene.add(road);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), new THREE.MeshStandardMaterial({ color: 0x569c24, roughness: 0.92 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-    // Loader GLB para sua bancada existente e os modelos baixados
+    const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(74, 0.16, 7.6), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+    sidewalk.position.set(0, 0.08, 1.2); sidewalk.receiveShadow = true; scene.add(sidewalk);
+
+    const road = new THREE.Mesh(new THREE.BoxGeometry(150, 0.12, 9.0), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    road.position.set(0, 0.06, 9.5); road.receiveShadow = true; scene.add(road);
+
+    for (let x = -56; x <= 56; x += 5) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.03, 0.22), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+      dash.position.set(x, 0.13, 9.5); scene.add(dash);
+    }
+
+    function fitGround(obj, h) {
+      obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj);
+      const s = new THREE.Vector3(); b.getSize(s);
+      const k = h / (Math.max(s.x, s.y, s.z) || 1);
+      obj.scale.multiplyScalar(k);
+      obj.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(obj);
+      const c = new THREE.Vector3(); b2.getCenter(c);
+      obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
+    }
+
+    function makeFallbackChar(color) {
+      const g = new THREE.Group();
+      const m = new THREE.MeshStandardMaterial({ color });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.4), m); body.position.y = 0.7;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), m); head.position.y = 1.65;
+      g.add(body, head); return g;
+    }
+
     const loader = new GLTFLoader();
-    function loadGLB(file, onSuccess, fallbackFn) {
-      loader.load(
-        `./models/${file}`,
-        (gltf) => {
-          const obj = gltf.scene;
-          obj.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-          onSuccess(obj);
-        },
-        undefined,
-        () => { if (fallbackFn) fallbackFn(); }
-      );
-    }
-
-    // 1) Sua bancada existente (coloque o arquivo dela como models/bancada.glb)
-    loadGLB('bancada.glb', (obj) => {
-      obj.position.set(0, 0, 0);
-      scene.add(obj);
-    }, () => {
-      const standGroup = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x8d5b4c }));
-      base.position.y = 0.65;
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.25, 2.2), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
-      roof.position.y = 2.7;
-      standGroup.add(base, roof);
-      scene.add(standGroup);
-    });
-
-    // 2) Vários prédios variados (predio1, predio2, predio3)
-    const buildingSlots = [
-      { file: 'predio1.glb', pos: [-16, 0, -14], rot: 0 },
-      { file: 'predio2.glb', pos: [-5, 0, -16], rot: 0 },
-      { file: 'predio3.glb', pos: [7, 0, -15], rot: 0 },
-      { file: 'predio1.glb', pos: [18, 0, -13], rot: -0.2 },
-      { file: 'predio2.glb', pos: [-22, 0, -3], rot: Math.PI / 2 },
-      { file: 'predio3.glb', pos: [22, 0, -2], rot: -Math.PI / 2 }
-    ];
-    buildingSlots.forEach((slot, idx) => {
-      loadGLB(slot.file, (obj) => {
-        obj.position.set(...slot.pos);
-        obj.rotation.y = slot.rot;
-        scene.add(obj);
-      }, () => {
-        const h = 7 + (idx % 3) * 3;
-        const b = new THREE.Mesh(
-          new THREE.BoxGeometry(6, h, 6),
-          new THREE.MeshStandardMaterial({ color: [0xe9c46a, 0x90be6d, 0x577590][idx % 3] })
-        );
-        b.position.set(slot.pos[0], h / 2, slot.pos[2]);
-        scene.add(b);
+    const bank = {};
+    function loadGLB(key, file, h, fb) {
+      return new Promise(res => {
+        loader.load(`./${file}`, gltf => {
+          const r = gltf.scene; fitGround(r, h);
+          r.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+          bank[key] = { scene: r, clips: gltf.animations || [], ok: true };
+          diag.push(`✅ ${file}`); res();
+        }, undefined, () => {
+          const r = fb(); fitGround(r, h);
+          bank[key] = { scene: r, clips: [], ok: false };
+          diag.push(`⚠️ ${file} (fallback)`); res();
+        });
       });
-    });
+    }
+    function cloneAsset(key) {
+      const e = bank[key]; if (!e) return new THREE.Group();
+      try { const c = SkeletonUtils.clone(e.scene); c.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); return c; }
+      catch { return e.scene.clone(true); }
+    }
 
-    // 3) Lojinhas decorativas (lojinha.glb)
-    [[-9.5, 0, -7], [9.5, 0, -7], [-14, 0, 2]].forEach((pos, idx) => {
-      loadGLB('lojinha.glb', (obj) => {
-        obj.position.set(...pos);
-        if (idx === 2) obj.rotation.y = Math.PI / 2;
-        scene.add(obj);
-      }, () => {
-        const shop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.8, 3.2), new THREE.MeshStandardMaterial({ color: 0xf28482 }));
-        shop.position.set(pos[0], 1.4, pos[2]);
-        scene.add(shop);
+    function createActor(key, h = 1.72) {
+      const pivot = new THREE.Group();
+      const model = cloneAsset(key); pivot.add(model);
+      let hand = null;
+      model.traverse(n => { if (!hand && /hand_r|righthand|hand\.r|wrist\.r/i.test(n.name || '')) hand = n; });
+      const cupWrap = new THREE.Group(); cupWrap.add(cloneAsset('cup')); cupWrap.visible = false;
+      if (hand) hand.add(cupWrap); else { cupWrap.position.set(0.35, h * 0.52, 0.42); pivot.add(cupWrap); }
+
+      const mixer = new THREE.AnimationMixer(model);
+      const clips = (bank[key]?.clips || []).filter(c => !/crouch|sneak|sit|squat/i.test(c.name));
+      let walkAct = null, idleAct = null;
+      clips.forEach((c, i) => {
+        const a = mixer.clipAction(c);
+        if (/walk|run|move/i.test(c.name)) walkAct = a;
+        if (/idle|stand|wait/i.test(c.name)) idleAct = a;
+        if (i === 0 && !idleAct) idleAct = a;
       });
-    });
-
-    // Personagens dinâmicos (VIP, Bandido, Viatura, Policial)
-    let vipMesh = null, banditMesh = null, policeCarMesh = null, copMesh = null;
-
-    loadGLB('vip.glb', obj => { vipMesh = obj; vipMesh.visible = false; scene.add(vipMesh); }, () => {
-      vipMesh = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 18), new THREE.MeshStandardMaterial({ color: 0xb5e48c }));
-      vipMesh.visible = false; scene.add(vipMesh);
-    });
-
-    loadGLB('bandido.glb', obj => { banditMesh = obj; banditMesh.visible = false; scene.add(banditMesh); }, () => {
-      banditMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.0, 6, 12), new THREE.MeshStandardMaterial({ color: 0x1e1e24 }));
-      banditMesh.visible = false; scene.add(banditMesh);
-    });
-
-    loadGLB('carrodapolicia.glb', obj => { policeCarMesh = obj; policeCarMesh.visible = false; scene.add(policeCarMesh); }, () => {
-      policeCarMesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 4.4), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
-      policeCarMesh.visible = false; scene.add(policeCarMesh);
-    });
-
-    loadGLB('policial.glb', obj => { copMesh = obj; copMesh.visible = false; scene.add(copMesh); }, () => {
-      copMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.0, 6, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-      copMesh.visible = false; scene.add(copMesh);
-    });
-
-    // ==================== ESTADO DO JOGO ====================
-    const state = {
-      running: false,
-      money: 500,
-      lemons: 5,
-      recipeLv: 1,
-      recipeCost: 200,
-      drinkPrice: 50,
-      staffLv: 1,
-      staffCost: 300,
-      autoIntervalSec: 4.0,
-      multUntil: 0,
-      vipActive: false,
-      banditActive: false,
-      banditDying: false
-    };
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
-    }
-
-    function getMultiplier() {
-      return Date.now() < state.multUntil ? 2 : 1;
-    }
-
-    function addMoney(base) {
-      const gained = Math.round(base * getMultiplier());
-      state.money += gained;
-      updateUI();
-      return gained;
-    }
-
-    function updateUI() {
-      const mult = getMultiplier();
-      document.getElementById('uiMoney').textContent = Math.floor(state.money).toLocaleString('pt-BR');
-      document.getElementById('uiLemons').textContent = state.lemons;
-      document.getElementById('uiMult').textContent = `${mult}x`;
-      document.getElementById('uiMultTimer').textContent =
-        mult === 2 ? `(${Math.ceil((state.multUntil - Date.now()) / 1000)}s)` : '';
-
-      document.getElementById('uiDrinkPrice').textContent = state.drinkPrice * mult;
-      document.getElementById('uiRecipeLv').textContent = state.recipeLv;
-      document.getElementById('uiRecipeCost').textContent = state.recipeCost;
-      document.getElementById('uiStaffLv').textContent = state.staffLv;
-      document.getElementById('uiStaffCost').textContent = state.staffCost;
-      document.getElementById('uiAutoSec').textContent = state.autoIntervalSec.toFixed(1);
-    }
-
-    // ==================== NAVEGAÇÃO & INTERFACES ====================
-    window.startGame = () => {
-      sfx.click();
-      state.running = true;
-      document.getElementById('mainMenu').style.display = 'none';
-      document.getElementById('topHud').style.display = 'flex';
-      document.getElementById('bottomNav').style.display = 'flex';
-      updateUI();
-    };
-
-    window.goToMenu = () => {
-      sfx.click();
-      state.running = false;
-      document.getElementById('mainMenu').style.display = 'flex';
-      document.getElementById('topHud').style.display = 'none';
-      document.getElementById('bottomNav').style.display = 'none';
-      document.getElementById('vipBanner').style.display = 'none';
-      document.getElementById('banditModal').style.display = 'none';
-    };
-
-    window.toggleDrawer = (name, btn) => {
-      sfx.click();
-      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-      btn.classList.add('active');
-      document.querySelectorAll('.drawer').forEach(d => d.style.display = 'none');
-      document.getElementById(`drawer-${name}`).style.display = 'block';
-    };
-
-    window.openSettings = () => { sfx.click(); document.getElementById('settingsModal').style.display = 'flex'; };
-    window.closeSettings = () => { sfx.click(); document.getElementById('settingsModal').style.display = 'none'; };
-    window.toggleSound = () => {
-      soundEnabled = !soundEnabled;
-      const b = document.getElementById('btnToggleSfx');
-      b.textContent = soundEnabled ? 'Ativado' : 'Desativado';
-      b.className = soundEnabled ? 'btn btn-play' : 'btn btn-danger';
-      if (soundEnabled) sfx.click();
-    };
-
-    // ==================== TUTORIAL COMPLETO ====================
-    const tutorialPages = [
-      {
-        title: '1. Operação da Bancada',
-        text: 'Na aba OPERAÇÃO, colha limões frescos e venda limonadas para ganhar dinheiro. Você também pode melhorar a receita para aumentar o valor de cada copo.'
-      },
-      {
-        title: '2. Equipe & Funcionário',
-        text: 'Na aba EQUIPE, seu funcionário atende clientes automaticamente. Além disso, se um bandido aparecer e você escolher REAGIR, seu funcionário tem 20% de chance de abater o assaltante!'
-      },
-      {
-        title: '3. Cliente VIP (Limão)',
-        text: 'Quando o personagem VIP Limão aparecer na bancada, ele vai pedir 1 limão. Entregue o limão para ganhar R$ 1.000 na hora e ativar 2x dinheiro por 5 minutos!'
-      },
-      {
-        title: '4. Assalto do Bandido',
-        text: 'Se o bandido aparecer dizendo "me passa seu dinheiro agora", você tem 3 escolhas:\n• Entregar o dinheiro: perde 10% do caixa.\n• Reagir: 20% de chance do funcionário matar o bandido (+30% de dinheiro); 80% de chance de morrer e perder 30%.\n• Chamar a polícia: a viatura chega, o policial elimina o bandido e vai embora!'
+      if (!walkAct) walkAct = idleAct;
+      let cur = null;
+      function setAnim(m) {
+        const next = m === 'walk' ? walkAct : idleAct;
+        if (!next || next === cur) return;
+        if (cur) cur.stop(); next.reset().play(); cur = next;
       }
-    ];
-    let tutIndex = 0;
+      setAnim('idle');
+      return { pivot, model, mixer, cupWrap, setAnim, headY: h + 0.38 };
+    }
 
-    window.openTutorial = (idx = 0) => {
-      sfx.click();
-      tutIndex = idx;
-      renderTutorial();
-      document.getElementById('tutorialModal').style.display = 'flex';
+    const workers = [];
+    const pedestrians = [];
+    const cars = [];
+    let vipEntity = null;
+    let robberEntity = null;
+    let policeCar = null, policeCop = null, policePhase = 'none';
+    let robberDeadTimer = 0;
+    let inGame = false;
+    const bubblesEl = document.getElementById('bubbles');
+
+    function syncWorkers() {
+      const cap = Math.min(5, state.workers);
+      while (workers.length < cap) {
+        const idx = workers.length;
+        const actor = createActor('worker', 1.72);
+        actor.pivot.position.set(STAND_POS.x - 0.5 + idx * 0.72, FLOOR_Y, STAFF_Z);
+        scene.add(actor.pivot);
+        workers.push({ id: idx, actor, state: 'idle', timer: 0, target: null });
+      }
+    }
+
+    function spawnPedestrian(fromCar = null) {
+      if (!inGame || pedestrians.length >= 9) return;
+      const keys = ['c1', 'c3', 'c4'];
+      const actor = createActor(keys[Math.floor(Math.random() * keys.length)], 1.7);
+      const dir = fromCar ? 1 : (Math.random() > 0.5 ? 1 : -1);
+      actor.pivot.position.set(fromCar ? fromCar.root.position.x : (dir === 1 ? -24 : 24), FLOOR_Y, fromCar ? 5.2 : WALK_Z);
+      scene.add(actor.pivot);
+
+      const wants = fromCar ? true : (Math.random() < 0.45 + state.marketingLvl * 0.05);
+      const qty = Math.random() < 0.2 ? 3 : (Math.random() < 0.5 ? 2 : 1);
+      let bubble = null;
+      if (wants) {
+        bubble = document.createElement('div'); bubble.className = 'bubble';
+        bubble.innerHTML = `<div class="b-row">${CUP_SVG}<span class="b-qty">x${qty}</span></div><div class="b-bar"><div class="b-fill"></div></div>`;
+        bubblesEl.appendChild(bubble);
+      }
+      pedestrians.push({ actor, bubble, dir, qty, mode: fromCar ? 'toQueue' : (wants ? 'walkBy' : 'pass'), progress: 0, reserved: null, paid: false, carRef: fromCar || null });
+    }
+
+    function spawnCar() {
+      const root = cloneAsset('car');
+      const lane = Math.random() > 0.5 ? 1 : -1;
+      const willStop = lane === 1 && inGame && Math.random() < Math.min(0.42, 0.14 + state.carStopLvl * 0.04) && !cars.some(c => c.state === 'parked');
+      root.position.set(lane === 1 ? -40 : 40, 0.12, lane === 1 ? 7.3 : 11.6);
+      root.rotation.y = lane === 1 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(root);
+      cars.push({ root, dir: lane, speed: 8.5 + Math.random() * 3.5, state: willStop ? 'approaching' : 'cruising' });
+    }
+
+    function spawnVIP() {
+      if (!inGame || vipEntity || robberEntity) return;
+      const actor = createActor('vip', 1.78);
+      actor.pivot.position.set(-22, FLOOR_Y, WALK_Z);
+      scene.add(actor.pivot);
+      const bubble = document.createElement('div'); bubble.className = 'bubble vip';
+      bubble.innerHTML = `<div class="b-row">🍋<span class="b-qty">x1</span></div><div style="font-size:.62rem;font-weight:900">VIP</div>`;
+      bubblesEl.appendChild(bubble);
+      vipEntity = { actor, bubble, mode: 'toQueue', served: false };
+      sfx(1040, 0.12, 'triangle');
+    }
+
+    function spawnRobber() {
+      if (!inGame || robberEntity || vipEntity || policePhase !== 'none') return;
+      const actor = createActor('robber', 1.78);
+      actor.pivot.position.set(22, FLOOR_Y, WALK_Z);
+      scene.add(actor.pivot);
+      const bubble = document.createElement('div'); bubble.className = 'bubble robber';
+      bubble.textContent = 'Me passa seu dinheiro agora!';
+      bubblesEl.appendChild(bubble);
+      robberEntity = { actor, bubble, mode: 'toStand', prompted: false, dead: false, fade: 0 };
+      sfx(240, 0.25, 'sawtooth');
+    }
+
+    function finishCustomer(p) {
+      if (p.paid) return;
+      p.paid = true; p.actor.cupWrap.visible = true;
+      const mult = Date.now() < state.vipBoostUntil ? 2 : 1;
+      const unit = (16 + (state.priceLvl - 1) * 7 + (state.machineLvl - 1) * 4) * mult;
+      const tip = state.tipLvl > 0 && Math.random() < 0.35 ? state.tipLvl * 9 * mult : 0;
+      const gain = Math.round(unit * p.qty + tip);
+      state.money += gain; state.cupsSold += p.qty;
+      popup(p.actor.pivot.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `+R$ ${gain}`, mult > 1 ? '#fde047' : '#a3e635');
+      sfx(960, 0.08); saveGame();
+      p.mode = p.carRef ? 'toCar' : 'leave';
+    }
+
+    function killRobber() {
+      if (!robberEntity || robberEntity.dead) return;
+      robberEntity.dead = true;
+      robberEntity.bubble?.remove(); robberEntity.bubble = null;
+      robberDeadTimer = 1.6;
+      sfx(180, 0.2, 'square');
+    }
+
+    function returnToMenuWithPenalty(pct) {
+      state.money = Math.max(0, Math.floor(state.money * (1 - pct)));
+      saveGame();
+      clearDynamicEntities();
+      inGame = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('menuScreen').style.display = 'flex';
+    }
+
+    function clearDynamicEntities() {
+      pedestrians.forEach(p => { scene.remove(p.actor.pivot); p.bubble?.remove(); }); pedestrians.length = 0;
+      bubblesEl.innerHTML = '';
+      if (vipEntity) { scene.remove(vipEntity.actor.pivot); vipEntity.bubble?.remove(); vipEntity = null; }
+      if (robberEntity) { scene.remove(robberEntity.actor.pivot); robberEntity.bubble?.remove(); robberEntity = null; }
+      if (policeCar) { scene.remove(policeCar); policeCar = null; }
+      if (policeCop) { scene.remove(policeCop.pivot); policeCop = null; }
+      policePhase = 'none';
+    }
+
+    async function boot() {
+      const jobs = [
+        loadGLB('stand', 'Barracalimonada.glb', 3.15, () => makeFallbackChar(0x92400e)),
+        loadGLB('machine', 'maquinalimonada.glb', 1.4, () => makeFallbackChar(0x38bdf8)),
+        loadGLB('cup', 'limonada.glb', 0.32, () => makeFallbackChar(0xfef08a)),
+        loadGLB('worker', 'Funcionario.glb', 1.72, () => makeFallbackChar(0x0ea5e9)),
+        loadGLB('c1', 'cliente1.glb', 1.7, () => makeFallbackChar(0xf43f5e)),
+        loadGLB('c3', 'cliente3.glb', 1.7, () => makeFallbackChar(0xa855f7)),
+        loadGLB('c4', 'cliente4.glb', 1.7, () => makeFallbackChar(0x10b981)),
+        loadGLB('car', 'carro.glb', 1.65, () => makeFallbackChar(0xef4444)),
+        loadGLB('road', 'estrada.glb', 0.25, () => makeFallbackChar(0x334155)),
+        loadGLB('plaza', 'praça.glb', 1.6, () => makeFallbackChar(0x94a3b8)),
+        loadGLB('trees', 'conjuntodearvores.glb', 4.1, () => makeFallbackChar(0x16a34a)),
+        loadGLB('p1', 'predio1.glb', 9.5, () => makeFallbackChar(0x64748b)),
+        loadGLB('p2', 'predio2.glb', 12.0, () => makeFallbackChar(0x475569)),
+        loadGLB('p3', 'predio3.glb', 14.0, () => makeFallbackChar(0x334155)),
+        loadGLB('shop', 'lojinha.glb', 5.2, () => makeFallbackChar(0xd97706)),
+        loadGLB('vip', 'vip.glb', 1.78, () => makeFallbackChar(0xa3e635)),
+        loadGLB('robber', 'bandido.glb', 1.78, () => makeFallbackChar(0x111827)),
+        loadGLB('policeCar', 'carrodapolicia.glb', 1.75, () => makeFallbackChar(0x2563eb)),
+        loadGLB('cop', 'policial.glb', 1.82, () => makeFallbackChar(0x1d4ed8))
+      ];
+      let done = 0;
+      await Promise.all(jobs.map(async p => { await p; done++; document.getElementById('loadBar').style.width = `${Math.round(done / jobs.length * 100)}%`; }));
+
+      for (let x = -48; x <= 48; x += 7.2) { const r = cloneAsset('road'); r.position.set(x, 0.12, 9.5); scene.add(r); }
+      const stand = cloneAsset('stand'); stand.position.copy(STAND_POS); scene.add(stand);
+      const machine = cloneAsset('machine'); machine.position.copy(MACHINE_POS); scene.add(machine);
+
+      // Decoração variada da cidade (prédios e lojinhas sem engolir a barraca)
+      const decor = [
+        ['p1', -18, -9], ['p2', -8, -11], ['p3', 4, -12], ['p1', 15, -10], ['p2', 26, -11],
+        ['shop', -11, -3.5], ['shop', 9.5, -3.5], ['shop', 19, -3.5],
+        ['trees', -24, -4.5], ['trees', 2, -6.5], ['plaza', 14, -5.5]
+      ];
+      decor.forEach(([k, x, z]) => { const m = cloneAsset(k); m.position.set(x, FLOOR_Y, z); scene.add(m); });
+
+      syncWorkers();
+      camera.position.copy(CAMS.game.pos); controls.target.copy(CAMS.game.target); controls.update();
+      document.getElementById('loading').style.display = 'none';
+    }
+
+    function pips(lvl, max) {
+      let h = '<div class="pips">'; for (let i = 0; i < max; i++) h += `<i class="${i < lvl ? 'fill' : ''}"></i>`; return h + '</div>';
+    }
+    function catalog() {
+      const wCosts = [150, 260, 680, 1450, 2900];
+      if (state.tab === 'team') {
+        return [
+          { id: 'w', ico: '👨‍🍳', name: 'Funcionário', desc: 'Prepara e ajuda a defender a barraca.', pips: pips(state.workers, 5), cost: wCosts[state.workers] || 0, max: state.workers >= 5, vip: false, run: () => { state.workers++; syncWorkers(); } },
+          { id: 'm', ico: '👔', name: 'Gerente', desc: 'Acelera toda a operação.', pips: pips(state.manager ? 1 : 0, 1), cost: 950, max: state.manager, vip: true, run: () => state.manager = true },
+          { id: 'mac', ico: '🥤', name: 'Máquina', desc: 'Prepara mais rápido e sobe valor.', pips: pips(state.machineLvl, 8), cost: Math.round(280 * Math.pow(1.85, state.machineLvl - 1)), max: false, vip: false, run: () => state.machineLvl++ }
+        ];
+      }
+      if (state.tab === 'ops') {
+        return [
+          { id: 'sp', ico: '⚡', name: 'Velocidade', desc: 'Equipe anda e entrega mais rápido.', pips: pips(state.speedLvl, 8), cost: Math.round(320 * Math.pow(1.85, state.speedLvl - 1)), max: false, vip: false, run: () => state.speedLvl++ },
+          { id: 'pr', ico: '🍋', name: 'Preço/Copo', desc: '+R$ 7 por copo vendido.', pips: pips(state.priceLvl, 8), cost: Math.round(360 * Math.pow(1.9, state.priceLvl - 1)), max: false, vip: false, run: () => state.priceLvl++ },
+          { id: 'tp', ico: '💎', name: 'Gorjeta VIP', desc: 'Chance de gorjeta extra.', pips: pips(state.tipLvl, 6), cost: Math.round(540 * Math.pow(2.0, state.tipLvl)), max: false, vip: true, run: () => state.tipLvl++ }
+        ];
+      }
+      return [
+        { id: 'mk', ico: '📣', name: 'Movimento', desc: 'Mais pedestres na calçada.', pips: pips(state.marketingLvl, 8), cost: Math.round(300 * Math.pow(1.8, state.marketingLvl)), max: false, vip: false, run: () => state.marketingLvl++ },
+        { id: 'q', ico: '🪑', name: 'Fila Maior', desc: 'Mais vagas na frente.', pips: pips(state.queueLvl, 6), cost: Math.round(340 * Math.pow(1.85, state.queueLvl - 1)), max: false, vip: false, run: () => state.queueLvl++ },
+        { id: 'cs', ico: '🚗', name: 'Carros', desc: 'Mais carros param na rua.', pips: pips(state.carStopLvl, 6), cost: Math.round(460 * Math.pow(1.9, state.carStopLvl - 1)), max: false, vip: true, run: () => state.carStopLvl++ }
+      ];
+    }
+
+    function renderDock() {
+      const el = document.getElementById('dockList');
+      el.innerHTML = catalog().map(u => `
+        <div class="row-card">
+          <div class="ico">${u.ico}</div>
+          <div><div class="meta-t">${u.name}</div><div class="meta-p">${u.desc}</div>${u.pips}</div>
+          <button class="act-btn ${u.vip ? 'vip' : ''}" data-id="${u.id}" ${u.max || state.money < u.cost ? 'disabled' : ''}>${u.max ? 'ATIVO' : 'R$ ' + u.cost}</button>
+        </div>
+      `).join('');
+      el.querySelectorAll('[data-id]').forEach(b => {
+        b.onclick = () => {
+          const item = catalog().find(x => x.id === b.dataset.id);
+          if (!item || item.max || state.money < item.cost) return;
+          state.money -= item.cost; item.run(); sfx(820, 0.08); saveGame(); renderDock();
+        };
+      });
+    }
+
+    // UI EVENTOS
+    document.getElementById('btnPlay').onclick = () => {
+      ensureAudio(); inGame = true;
+      document.getElementById('menuScreen').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      spawnPedestrian(); renderDock(); setCam('game'); sfx(880, 0.1);
     };
-    window.closeTutorial = () => { sfx.click(); document.getElementById('tutorialModal').style.display = 'none'; };
-    window.nextTutorial = () => {
-      sfx.click();
-      if (tutIndex < tutorialPages.length - 1) {
-        tutIndex++;
-        renderTutorial();
+    document.getElementById('btnHome').onclick = () => {
+      clearDynamicEntities(); inGame = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('menuScreen').style.display = 'flex';
+    };
+    document.getElementById('btnTutorial').onclick = () => document.getElementById('tutModal').style.display = 'flex';
+    document.getElementById('closeTut').onclick = () => document.getElementById('tutModal').style.display = 'none';
+    const openCfg = () => document.getElementById('cfgModal').style.display = 'flex';
+    document.getElementById('btnConfigMenu').onclick = openCfg;
+    document.getElementById('btnConfigHud').onclick = openCfg;
+    document.getElementById('closeCfg').onclick = () => document.getElementById('cfgModal').style.display = 'none';
+    document.getElementById('togSfx').onclick = e => { state.sfxOn = !state.sfxOn; e.target.textContent = state.sfxOn ? 'Ligado' : 'Mudo'; saveGame(); };
+    document.getElementById('togAmb').onclick = e => { state.ambOn = !state.ambOn; e.target.textContent = state.ambOn ? 'Ligado' : 'Mudo'; if (ambGain) ambGain.gain.value = state.ambOn ? 0.035 : 0; saveGame(); };
+    document.getElementById('btnDiag').onclick = () => { const b = document.getElementById('diagBox'); b.style.display = 'block'; b.innerHTML = diag.join('<br>'); };
+    document.getElementById('btnReset').onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
+    document.getElementById('btnRenameCfg').onclick = () => document.getElementById('nameModal').style.display = 'flex';
+    document.getElementById('btnNameHud').onclick = () => document.getElementById('nameModal').style.display = 'flex';
+    document.getElementById('saveName').onclick = () => {
+      state.company = document.getElementById('nameInput').value.trim() || 'Limão Real';
+      document.getElementById('brandTxt').textContent = state.company;
+      document.getElementById('nameModal').style.display = 'none'; saveGame();
+    };
+    document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+    document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.seg button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); state.tab = b.dataset.tab; renderDock();
+    });
+    document.getElementById('btnMin').onclick = e => { const d = document.getElementById('dock'); d.classList.toggle('min'); e.target.textContent = d.classList.contains('min') ? '▲' : '▼'; };
+
+    // AÇÕES DO ASSALTO
+    document.getElementById('actGive').onclick = () => {
+      const loss = Math.floor(state.money * 0.1);
+      state.money = Math.max(0, state.money - loss); saveGame();
+      popup(STAND_POS.clone().add(new THREE.Vector3(0, 2.2, 0)), `-R$ ${loss}`, '#fbbf24');
+      document.getElementById('robModal').style.display = 'none';
+      if (robberEntity) robberEntity.mode = 'leave';
+    };
+    document.getElementById('actFight').onclick = () => {
+      document.getElementById('robModal').style.display = 'none';
+      if (Math.random() < 0.2) {
+        const gain = Math.floor(state.money * 0.3);
+        state.money += gain; saveGame();
+        popup(STAND_POS.clone().add(new THREE.Vector3(0, 2.5, 0)), `+R$ ${gain} (DEFESA!)`, '#4ade80');
+        killRobber();
       } else {
-        closeTutorial();
+        returnToMenuWithPenalty(0.3);
       }
     };
-    function renderTutorial() {
-      const p = tutorialPages[tutIndex];
-      document.getElementById('tutTitle').textContent = p.title;
-      document.getElementById('tutText').innerText = p.text;
-      document.getElementById('tutNextBtn').textContent =
-        tutIndex < tutorialPages.length - 1 ? 'Próximo ▶' : 'Entendi!';
+    document.getElementById('actPolice').onclick = () => {
+      document.getElementById('robModal').style.display = 'none';
+      if (policePhase !== 'none') return;
+      policeCar = cloneAsset('policeCar');
+      policeCar.position.set(-38, 0.12, 6.2); policeCar.rotation.y = Math.PI / 2;
+      scene.add(policeCar);
+      policePhase = 'driveIn';
+      sfx(680, 0.25, 'sawtooth');
+    };
+
+    function stepToward(actor, tx, tz, speed, dt) {
+      const dx = tx - actor.pivot.position.x, dz = tz - actor.pivot.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.14) { actor.setAnim('idle'); return true; }
+      actor.setAnim('walk'); actor.pivot.rotation.y = Math.atan2(dx, dz);
+      const s = Math.min(d, speed * dt);
+      actor.pivot.position.x += (dx / d) * s; actor.pivot.position.z += (dz / d) * s;
+      sfxStep(); return false;
     }
 
-    // ==================== MECÂNICAS DE OPERAÇÃO E EQUIPE ====================
-    window.harvestLemon = () => {
-      state.lemons += 1;
-      sfx.click();
-      updateUI();
-    };
+    const clock = new THREE.Clock();
+    let carT = 0, pedT = 0, eventT = 0;
 
-    window.sellLemonade = () => {
-      if (state.lemons < 1) return showToast('Sem limões! Colha mais na aba Operação.');
-      state.lemons -= 1;
-      const earned = addMoney(state.drinkPrice);
-      sfx.coin();
-      showToast(`+R$ ${earned} (Limonada vendida)`);
-    };
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
 
-    window.upgradeRecipe = () => {
-      if (state.money < state.recipeCost) return showToast('Dinheiro insuficiente!');
-      state.money -= state.recipeCost;
-      state.recipeLv += 1;
-      state.drinkPrice += 25;
-      state.recipeCost = Math.round(state.recipeCost * 1.6);
-      sfx.coin();
-      updateUI();
-    };
-
-    window.hireOrTrainStaff = () => {
-      if (state.money < state.staffCost) return showToast('Dinheiro insuficiente!');
-      state.money -= state.staffCost;
-      state.staffLv += 1;
-      state.autoIntervalSec = Math.max(1.2, state.autoIntervalSec - 0.4);
-      state.staffCost = Math.round(state.staffCost * 1.65);
-      sfx.coin();
-      restartAutoWorker();
-      updateUI();
-    };
-
-    let autoTimer = null;
-    function restartAutoWorker() {
-      clearInterval(autoTimer);
-      autoTimer = setInterval(() => {
-        if (!state.running || state.banditActive) return;
-        if (state.lemons > 0) {
-          state.lemons -= 1;
-          addMoney(state.drinkPrice);
-        }
-      }, state.autoIntervalSec * 1000);
-    }
-    restartAutoWorker();
-
-    // ==================== VIP (PERSONAGEM LIMÃO) ====================
-    window.spawnVip = () => {
-      if (state.vipActive || state.banditActive) return;
-      state.vipActive = true;
-      sfx.vip();
-      if (vipMesh) {
-        vipMesh.position.set(2.4, 0.85, 1.8);
-        vipMesh.visible = true;
+      if (camLerp) {
+        camLerp.t = Math.min(1, camLerp.t + dt * 2.5);
+        camera.position.lerp(camLerp.pos, 0.14); controls.target.lerp(camLerp.target, 0.16);
+        if (camLerp.t >= 1) camLerp = null;
       }
-      document.getElementById('vipBanner').style.display = 'flex';
-    };
 
-    window.serveVip = () => {
-      if (!state.vipActive) return;
-      if (state.lemons < 1) return showToast('Você precisa de 1 limão para o VIP!');
-      state.lemons -= 1;
-      state.money += 1000;
-      state.multUntil = Date.now() + 5 * 60 * 1000; // 2x dinheiro por 5 minutos
-      sfx.vip();
-      state.vipActive = false;
-      if (vipMesh) vipMesh.visible = false;
-      document.getElementById('vipBanner').style.display = 'none';
-      updateUI();
-      showToast('VIP atendido! +R$ 1.000 e 2x dinheiro por 5 minutos!');
-    };
-
-    // ==================== BANDIDO + DESAPARECIMENTO DO CORPO + POLÍCIA ====================
-    window.spawnBandit = () => {
-      if (state.banditActive) return;
-      state.banditActive = true;
-      state.banditDying = false;
-      sfx.bandit();
-      if (banditMesh) {
-        banditMesh.rotation.set(0, 0, 0);
-        banditMesh.scale.set(1, 1, 1);
-        banditMesh.position.set(0, 0.95, 3.2);
-        banditMesh.visible = true;
-      }
-      document.getElementById('banditModal').style.display = 'block';
-    };
-
-    // Anima a morte do bandido e faz o corpo sumir suavemente
-    function killAndVanishBandit(onDone) {
-      document.getElementById('banditModal').style.display = 'none';
-      if (!banditMesh) {
-        state.banditActive = false;
-        if (onDone) onDone();
-        return;
-      }
-      state.banditDying = true;
-      let progress = 0;
-      const deathAnim = setInterval(() => {
-        progress += 0.05;
-        // Cai no chão e encolhe até sumir completamente
-        banditMesh.rotation.x = Math.min(Math.PI / 2, progress * Math.PI);
-        banditMesh.position.y = Math.max(0.15, 0.95 * (1 - progress * 0.7));
-        if (progress > 0.65) {
-          const s = Math.max(0.01, 1 - (progress - 0.65) / 0.35);
-          banditMesh.scale.set(s, s, s);
-        }
-        if (progress >= 1) {
-          clearInterval(deathAnim);
-          banditMesh.visible = false;
-          banditMesh.rotation.set(0, 0, 0);
-          banditMesh.scale.set(1, 1, 1);
-          state.banditDying = false;
-          state.banditActive = false;
-          if (onDone) onDone();
-        }
-      }, 45);
-    }
-
-    window.handleBandit = (choice) => {
-      if (!state.banditActive || state.banditDying) return;
-
-      if (choice === 'deliver') {
-        const lost = Math.floor(state.money * 0.10);
-        state.money = Math.max(0, state.money - lost);
-        sfx.coin();
-        document.getElementById('banditModal').style.display = 'none';
-        if (banditMesh) banditMesh.visible = false;
-        state.banditActive = false;
-        updateUI();
-        showToast(`Você entregou R$ ${lost} (10%) ao bandido.`);
-
-      } else if (choice === 'react') {
-        const staffSucceeded = Math.random() < 0.20; // 20% de chance do funcionário matar
-        if (staffSucceeded) {
-          sfx.gunshot();
-          const bonus = Math.floor(state.money * 0.30);
-          state.money += bonus;
-          updateUI();
-          killAndVanishBandit(() => {
-            showToast(`Seu funcionário abateu o bandido! +R$ ${bonus} (30%).`);
-          });
+      // Carros
+      carT += dt;
+      if (carT > 2.7 && cars.length < 5) { carT = 0; spawnCar(); }
+      for (let i = cars.length - 1; i >= 0; i--) {
+        const c = cars[i];
+        if (c.state === 'approaching') {
+          c.root.position.x += c.speed * dt;
+          c.root.position.z = THREE.MathUtils.lerp(c.root.position.z, 5.9, dt * 2);
+          if (c.root.position.x >= STAND_POS.x + 1.8) { c.state = 'parked'; spawnPedestrian(c); }
+        } else if (c.state === 'parked') {
+          if (!pedestrians.some(p => p.carRef === c)) c.state = 'leaving';
         } else {
-          sfx.death();
-          const lost = Math.floor(state.money * 0.30);
-          state.money = Math.max(0, state.money - lost);
-          document.getElementById('banditModal').style.display = 'none';
-          if (banditMesh) banditMesh.visible = false;
-          state.banditActive = false;
-          updateUI();
-          document.getElementById('deathReason').textContent =
-            `Você reagiu, mas o funcionário falhou (20% de chance). Você perdeu 30% do seu dinheiro (R$ ${lost}) e voltou ao menu.`;
-          document.getElementById('deathModal').style.display = 'flex';
+          c.root.position.x += c.dir * c.speed * dt;
+          c.root.position.z = THREE.MathUtils.lerp(c.root.position.z, c.dir === 1 ? 7.3 : 11.6, dt * 2);
         }
-
-      } else if (choice === 'police') {
-        document.getElementById('banditModal').style.display = 'none';
-        dispatchPolice();
+        if (Math.abs(c.root.position.x) > 48) { scene.remove(c.root); cars.splice(i, 1); }
       }
-    };
 
-    window.returnMenuAfterDeath = () => {
-      document.getElementById('deathModal').style.display = 'none';
-      goToMenu();
-    };
+      if (inGame) {
+        pedT += dt; eventT += dt;
+        if (pedT >= Math.max(1.4, 3.6 - state.marketingLvl * 0.28)) { pedT = 0; spawnPedestrian(); }
+        if (eventT > 28) {
+          eventT = 0;
+          if (Math.random() < 0.55) spawnVIP(); else spawnRobber();
+        }
 
-    function dispatchPolice() {
-      sfx.siren();
-      if (!policeCarMesh || !copMesh) return;
-
-      policeCarMesh.position.set(22, 0.6, 6.8);
-      policeCarMesh.rotation.y = Math.PI / 2;
-      policeCarMesh.visible = true;
-      copMesh.visible = false;
-
-      let step = 'arriving';
-      const driveLoop = setInterval(() => {
-        if (step === 'arriving') {
-          policeCarMesh.position.x -= 0.65;
-          if (policeCarMesh.position.x <= 3.2) {
-            step = 'action';
-            copMesh.position.set(3.2, 0.95, 4.8);
-            copMesh.visible = true;
-            setTimeout(() => {
-              sfx.gunshot();
-              killAndVanishBandit(() => {
-                showToast('A polícia eliminou o bandido!');
-                setTimeout(() => {
-                  copMesh.visible = false;
-                  step = 'leaving';
-                }, 700);
-              });
-            }, 600);
-          }
-        } else if (step === 'leaving') {
-          policeCarMesh.position.x -= 0.75;
-          if (policeCarMesh.position.x < -26) {
-            policeCarMesh.visible = false;
-            clearInterval(driveLoop);
+        // VIP Limão
+        if (vipEntity) {
+          const v = vipEntity;
+          if (v.mode === 'toQueue') { if (stepToward(v.actor, STAND_POS.x - 1.4, QUEUE_Z, 2.7, dt)) v.mode = 'waiting'; }
+          else if (v.mode === 'leave') { if (stepToward(v.actor, 25, WALK_Z, 3.2, dt)) { scene.remove(v.actor.pivot); v.bubble?.remove(); vipEntity = null; } }
+          v.actor.mixer.update(dt);
+          if (v.bubble) {
+            const proj = v.actor.pivot.position.clone().add(new THREE.Vector3(0, v.actor.headY, 0)).project(camera);
+            v.bubble.style.opacity = proj.z > 1 ? '0' : '1';
+            v.bubble.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+            v.bubble.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
           }
         }
-      }, 30);
+
+        // Bandido
+        if (robberEntity) {
+          const r = robberEntity;
+          if (r.dead) {
+            robberDeadTimer -= dt;
+            r.actor.pivot.rotation.x = THREE.MathUtils.lerp(r.actor.pivot.rotation.x, -Math.PI / 2, dt * 6);
+            r.actor.pivot.position.y -= dt * 0.45;
+            if (robberDeadTimer <= 0) { scene.remove(r.actor.pivot); robberEntity = null; }
+          } else {
+            if (r.mode === 'toStand') {
+              if (stepToward(r.actor, STAND_POS.x + 0.4, QUEUE_Z, 3.0, dt)) {
+                r.mode = 'holding';
+                if (!r.prompted) { r.prompted = true; document.getElementById('robModal').style.display = 'flex'; }
+              }
+            } else if (r.mode === 'leave') {
+              if (stepToward(r.actor, 25, WALK_Z, 3.4, dt)) { scene.remove(r.actor.pivot); r.bubble?.remove(); robberEntity = null; }
+            }
+            r.actor.mixer.update(dt);
+            if (r.bubble) {
+              const proj = r.actor.pivot.position.clone().add(new THREE.Vector3(0, r.actor.headY, 0)).project(camera);
+              r.bubble.style.opacity = proj.z > 1 ? '0' : '1';
+              r.bubble.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+              r.bubble.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+            }
+          }
+        }
+
+        // Polícia
+        if (policePhase === 'driveIn' && policeCar) {
+          policeCar.position.x = THREE.MathUtils.lerp(policeCar.position.x, STAND_POS.x + 1.2, dt * 2.5);
+          if (Math.abs(policeCar.position.x - (STAND_POS.x + 1.2)) < 0.35) {
+            policeCop = createActor('cop', 1.82);
+            policeCop.pivot.position.set(policeCar.position.x, FLOOR_Y, 5.2);
+            scene.add(policeCop.pivot);
+            policePhase = 'approach';
+          }
+        } else if (policePhase === 'approach' && policeCop && robberEntity) {
+          if (stepToward(policeCop, robberEntity.actor.pivot.position.x + 0.6, QUEUE_Z + 0.2, 3.6, dt)) {
+            killRobber();
+            policePhase = 'board';
+          }
+          policeCop.mixer.update(dt);
+        } else if (policePhase === 'board' && policeCop && policeCar) {
+          if (stepToward(policeCop, policeCar.position.x, 5.2, 3.6, dt)) {
+            scene.remove(policeCop.pivot); policeCop = null;
+            policePhase = 'driveOut';
+          }
+          policeCop?.mixer.update(dt);
+        } else if (policePhase === 'driveOut' && policeCar) {
+          policeCar.position.x += 12 * dt;
+          if (policeCar.position.x > 46) { scene.remove(policeCar); policeCar = null; policePhase = 'none'; }
+        }
+
+        // Pedestres
+        const maxSlots = 3 + state.queueLvl;
+        const queued = pedestrians.filter(p => p.mode === 'queued' || p.mode === 'toQueue');
+        for (let i = pedestrians.length - 1; i >= 0; i--) {
+          const p = pedestrians[i];
+          if (p.mode === 'pass') {
+            p.actor.setAnim('walk'); p.actor.pivot.rotation.y = p.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+            p.actor.pivot.position.x += p.dir * 2.4 * dt;
+            if (Math.abs(p.actor.pivot.position.x) > 26) { scene.remove(p.actor.pivot); pedestrians.splice(i, 1); }
+          } else if (p.mode === 'walkBy') {
+            p.actor.setAnim('walk'); p.actor.pivot.rotation.y = p.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+            p.actor.pivot.position.x += p.dir * 2.3 * dt;
+            if (Math.abs(p.actor.pivot.position.x - STAND_POS.x) < 3.6 && queued.length < maxSlots) p.mode = 'toQueue';
+            else if (Math.abs(p.actor.pivot.position.x) > 26) { scene.remove(p.actor.pivot); p.bubble?.remove(); pedestrians.splice(i, 1); }
+          } else if (p.mode === 'toQueue' || p.mode === 'queued') {
+            const idx = Math.min(maxSlots - 1, queued.indexOf(p));
+            if (stepToward(p.actor, STAND_POS.x - 0.9 + Math.max(0, idx) * 1.25, QUEUE_Z, 2.5, dt)) {
+              p.mode = 'queued'; p.actor.pivot.lookAt(STAND_POS.x, FLOOR_Y, STAND_POS.z);
+            }
+          } else if (p.mode === 'toCar') {
+            if (stepToward(p.actor, p.carRef ? p.carRef.root.position.x : 20, 5.9, 3.2, dt)) {
+              if (p.carRef) p.carRef.state = 'leaving';
+              scene.remove(p.actor.pivot); p.bubble?.remove(); pedestrians.splice(i, 1);
+            }
+          } else if (p.mode === 'leave') {
+            if (stepToward(p.actor, 26, WALK_Z, 3.0, dt)) { scene.remove(p.actor.pivot); p.bubble?.remove(); pedestrians.splice(i, 1); }
+          }
+          p.actor.mixer.update(dt);
+          if (p.bubble) {
+            const proj = p.actor.pivot.position.clone().add(new THREE.Vector3(0, p.actor.headY, 0)).project(camera);
+            p.bubble.style.opacity = (proj.z > 1 || p.mode === 'toCar' || p.mode === 'leave') ? '0' : '1';
+            p.bubble.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+            p.bubble.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+            p.bubble.querySelector('.b-fill').style.width = `${Math.round(p.progress * 100)}%`;
+          }
+        }
+
+        // Funcionários (atendem fila e VIP)
+        const mult = (1 + (state.speedLvl - 1) * 0.22) * (state.manager ? 1.25 : 1);
+        const vipWaiting = vipEntity && vipEntity.mode === 'waiting' && !vipEntity.served ? vipEntity : null;
+        const freeCust = pedestrians.find(p => p.mode === 'queued' && !p.paid && !p.reserved);
+
+        workers.forEach(w => {
+          const homeX = STAND_POS.x - 0.6 + w.id * 0.72;
+          if (w.state === 'idle') {
+            stepToward(w.actor, homeX, STAFF_Z, 2.5 * mult, dt);
+            if (vipWaiting && !vipWaiting.reserved) { vipWaiting.reserved = w; w.target = vipWaiting; w.isVip = true; w.state = 'prep'; w.timer = 2.6 / mult; }
+            else if (freeCust) { freeCust.reserved = w; w.target = freeCust; w.isVip = false; w.state = 'prep'; w.timer = Math.max(2.0, (4.0 - state.machineLvl * 0.25) * (0.65 + freeCust.qty * 0.35)) / mult; }
+          } else if (w.state === 'prep') {
+            if (stepToward(w.actor, MACHINE_POS.x + 0.85, STAFF_Z, 2.9 * mult, dt)) {
+              w.actor.setAnim('idle'); w.timer -= dt;
+              if (!w.isVip && w.target) w.target.progress = Math.min(0.92, w.target.progress + dt * 0.24);
+              if (w.timer <= 0) { w.actor.cupWrap.visible = true; w.state = 'serve'; }
+            }
+          } else if (w.state === 'serve') {
+            const t = w.target;
+            if (!t || (w.isVip ? t.served : t.paid)) { w.actor.cupWrap.visible = false; w.target = null; w.state = 'idle'; return; }
+            const tx = THREE.MathUtils.clamp(t.actor.pivot.position.x, STAND_POS.x - 1.5, STAND_POS.x + 2.2);
+            if (stepToward(w.actor, tx, STAFF_Z + 0.55, 3.0 * mult, dt)) {
+              if (w.isVip) {
+                t.served = true; t.mode = 'leave';
+                const boost = Date.now() < state.vipBoostUntil ? 2 : 1;
+                const gain = 1000 * boost;
+                state.money += gain; state.vipBoostUntil = Date.now() + 5 * 60 * 1000;
+                popup(t.actor.pivot.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `+R$ ${gain} (2x VIP!)`, '#fde047');
+                sfx(1240, 0.2, 'triangle'); saveGame();
+              } else {
+                finishCustomer(t);
+              }
+              w.actor.cupWrap.visible = false; w.target = null; w.state = 'idle';
+            }
+          }
+          w.actor.mixer.update(dt);
+        });
+      }
+
+      // Cronômetro VIP 2x
+      const rem = Math.max(0, state.vipBoostUntil - Date.now());
+      const vt = document.getElementById('vipTimer');
+      if (rem > 0) {
+        vt.style.display = 'inline-flex';
+        const s = Math.ceil(rem / 1000);
+        vt.textContent = `🍋 2x: ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      } else {
+        vt.style.display = 'none';
+      }
+
+      document.getElementById('moneyTxt').textContent = 'R$ ' + Math.floor(state.money).toLocaleString('pt-BR');
+      document.getElementById('statsTxt').textContent = `Fila: ${pedestrians.filter(p => p.mode === 'queued').length} • Copos: ${state.cupsSold}`;
+      controls.update(); renderer.render(scene, camera);
     }
 
-    // Spawn automático periódico de VIP e Bandido durante o jogo
-    setInterval(() => {
-      if (!state.running || state.vipActive || state.banditActive) return;
-      const roll = Math.random();
-      if (roll < 0.35) spawnVip();
-      else if (roll < 0.60) spawnBandit();
-    }, 28000);
-
-    setInterval(updateUI, 1000);
-
-    // Loop de renderização
     window.addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    (function loop() {
-      requestAnimationFrame(loop);
-      if (vipMesh && vipMesh.visible) vipMesh.rotation.y += 0.02;
-      renderer.render(scene, camera);
-    })();
+    loadSave();
+    boot().then(() => { animate(); setInterval(() => { if (inGame) renderDock(); }, 1000); });
   </script>
 </body>
 </html>
